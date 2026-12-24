@@ -22,10 +22,14 @@ define V.Pending            $5028           // import tables whose library is no
 define V.ModuleList         $5030
 define V.ModuleCount        $5034
 define V.ModuleIndex        $5038
+define V.DefaultHandler     $503c
+define V.Exceptions         $5040           // first handler of each of the 16 causes
 define V.BootModes          $5080
 define V.BootModeNext       $50c0
 define V.McCommand          $50c4
 define V.McDevice           $50c8
+define V.CdResult           $50d0           // 16 bytes
+define V.Settings           $50e0           // 16 bytes
 define V.Callbacks          $5100
 define V.Irq                $5200
 define V.Vblank             $5400

@@ -105,6 +105,13 @@ define K.SifDone            $74c
 define K.SifEntry           $750
 define K.SifRequests        $780
 define K.Args               $900
+define K.LineMask           $a80            // K.LineMask to K.PrintArgs is cleared for a new program
+define K.LineHandlers       $a84            // 8 interrupt lines
+define K.PgifHandler        $aa4
+define K.GsVParam           $aa8
+define K.GsHParam           $ab0
+define K.SbusHandlers       $ac0
+define K.PrintArgs          $b40
 define K.Syscalls           $1000
 define K.Handlers           $1400
 define K.Alarms             $2800

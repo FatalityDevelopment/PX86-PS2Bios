@@ -1,6 +1,11 @@
 /*******************************************************************************
- EE kernel - system call table. Numbers without a function do nothing and return 0;
- FlushCache ($64) and the cache switches ($61, $62) are among them.
+ EE kernel - system call table. Numbers without a function do nothing and return 0:
+   $05 $08          ways back from handlers in user mode; ours run in the kernel
+   $27 $28 $50-$54  thread dispatch switch, event flags, xlaunch: no console has them
+   $60-$62 $64 $68  caches: PX86 has none
+   $7d $7e          PSMode, MachineType: 0 is a retail console
+   $85-$87          memory modes and ExecPSX: only the PSX (DESR) has them
+   the rest         reserved
  Numbers follow the PS2's system call interface; programs may replace any entry.
  ******************************************************************************/
 
@@ -40,12 +45,12 @@ SyscallTable:
     hexcode :ExecPS2                        // $07
     hexcode :ReturnZero                     // $08
     hexcode :ReturnZero                     // $09
-    hexcode :ReturnZero                     // $0a
-    hexcode :ReturnZero                     // $0b
+    hexcode :AddSbusHandler                 // $0a
+    hexcode :RemoveSbusHandler              // $0b
     hexcode :InterruptIop                   // $0c
-    hexcode :SetExceptionHandler            // $0d
-    hexcode :SetExceptionHandler            // $0e
-    hexcode :ReturnZero                     // $0f
+    hexcode :SetTlbHandler                  // $0d
+    hexcode :SetCommonHandler               // $0e
+    hexcode :SetLineHandler                 // $0f
 
     hexcode :AddIntcHandler                 // $10
     hexcode :RemoveIntcHandler              // $11
@@ -110,10 +115,10 @@ SyscallTable:
     hexcode :DeleteSema                     // $49
     hexcode :SetOsdConfig                   // $4a
     hexcode :GetOsdConfig                   // $4b
-    hexcode :ReturnZero                     // $4c
-    hexcode :ReturnZero                     // $4d
-    hexcode :ReturnZero                     // $4e
-    hexcode :ReturnZero                     // $4f
+    hexcode :GetGsHParam                    // $4c
+    hexcode :GetGsVParam                    // $4d
+    hexcode :SetGsHParam                    // $4e
+    hexcode :SetGsVParam                    // $4f
 
     hexcode :ReturnZero                     // $50
     hexcode :ReturnZero                     // $51
@@ -124,8 +129,8 @@ SyscallTable:
     hexcode :SetTlbEntry                    // $56
     hexcode :GetTlbEntry                    // $57
     hexcode :ProbeTlbEntry                  // $58
-    hexcode :ReturnZero                     // $59
-    hexcode :ReturnZero                     // $5a
+    hexcode :ExpandScratchPad               // $59
+    hexcode :CopyBytes                      // $5a
     hexcode :GetSyscall                     // $5b
     hexcode :EnableHandler                  // $5c
     hexcode :DisableHandler                 // $5d
@@ -138,11 +143,11 @@ SyscallTable:
     hexcode :GetCop0                        // $63
     hexcode :ReturnZero                     // $64
     hexcode :ReturnZero                     // $65
-    hexcode :ReturnZero                     // $66
+    hexcode :CpuConfig                      // $66
     hexcode :GetCop0                        // $67
     hexcode :ReturnZero                     // $68
     hexcode :ReturnZero                     // $69
-    hexcode :ReturnZero                     // $6a
+    hexcode :CpuConfig                      // $6a
     hexcode :SifStopDma                     // $6b
     hexcode :SetTimerHandler                // $6c
     hexcode :SetTimer                       // $6d
@@ -151,25 +156,25 @@ SyscallTable:
 
     hexcode :GsGetImr                       // $70
     hexcode :GsPutImr                       // $71
-    hexcode :ReturnZero                     // $72
+    hexcode :SetPgifHandler                 // $72
     hexcode :SetVSyncFlag                   // $73
     hexcode :SetSyscall                     // $74
-    hexcode :ReturnZero                     // $75
+    hexcode :PrintFormatted                 // $75
     hexcode :SifDmaStat                     // $76
     hexcode :SifSetDma                      // $77
     hexcode :SifSetDChain                   // $78
     hexcode :SifSetReg                      // $79
     hexcode :SifGetReg                      // $7a
-    hexcode :Exit                           // $7b
-    hexcode :ReturnZero                     // $7c
+    hexcode :ExecOsd                        // $7b
+    hexcode :Deci2Call                      // $7c
     hexcode :ReturnZero                     // $7d
     hexcode :ReturnZero                     // $7e
     hexcode :GetMemorySize                  // $7f
 
-    hexcode :ReturnZero                     // $80
+    hexcode :GetGsOffset                    // $80
     hexcode :ReturnZero                     // $81
     hexcode :InitTlb                        // $82
-    hexcode :ReturnZero                     // $83
+    hexcode :FindAddress                    // $83
     hexcode :ReturnZero                     // $84
     hexcode :ReturnZero                     // $85
     hexcode :ReturnZero                     // $86

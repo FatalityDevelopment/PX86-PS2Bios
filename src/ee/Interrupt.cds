@@ -23,7 +23,7 @@ fnc DispatchInterrupts(void) \s0,s1,s2
         lw s1, $0(t0)
         lw t1, $10(t0)
         and s1, s1, t1
-        for (s2 = 0; s2 < 15; s2++)
+        for (s2 = 0; s2 < 16; s2++)
         {
             srlv t0, s1, s2
             andi t0, t0, 1
@@ -33,6 +33,11 @@ fnc DispatchInterrupts(void) \s0,s1,s2
                 sllv t0, t0, s2
                 setreg t1, $b000f000
                 sw t0, $0(t1)               // acknowledge before the handlers, so a new one is not lost
+                if (s2 == 1)
+                {
+                    call RunSbusHandlers()
+                }
+
                 if (s2 == 2)
                 {
                     call VerticalSync()
@@ -41,6 +46,11 @@ fnc DispatchInterrupts(void) \s0,s1,s2
                 if (s2 == 12)
                 {
                     call RunAlarms()
+                }
+
+                if (s2 == 15)
+                {
+                    call RunPgifHandler()
                 }
 
                 sll t0, s2, 2
@@ -217,7 +227,7 @@ fnc RemoveHandler(EE a0, EE a1)                         // list, id
 //------------------------------------------------------------------------------
 fnc AddIntcHandler(EE a0, EE a1, EE a2, EE a3)          // cause, func, next, arg
 {
-    sltiu t0, a0, 15
+    sltiu t0, a0, 16
     if (t0 == zero)
     {
         return -1
@@ -233,7 +243,7 @@ fnc AddIntcHandler(EE a0, EE a1, EE a2, EE a3)          // cause, func, next, ar
 //------------------------------------------------------------------------------
 fnc RemoveIntcHandler(EE a0, EE a1)                     // cause, id
 {
-    sltiu t0, a0, 15
+    sltiu t0, a0, 16
     if (t0 == zero)
     {
         return -1
@@ -593,7 +603,7 @@ fnc RunAlarms(void) \s0,s1
 
 
 //==============================================================================
-// Processor timer and exception handlers
+// Processor timer
 //==============================================================================
 
 fnc SetTimerHandler(EE a0)                              // func
@@ -623,15 +633,110 @@ fnc SetTimer(EE a0)                                     // cycles
 }
 
 
+//==============================================================================
+// SBUS and PlayStation mode interrupts
+//==============================================================================
+
 //------------------------------------------------------------------------------
-fnc SetExceptionHandler(EE a0, EE a1)                   // code, func
+// AddSbusIntcHandler(cause, func): called as func(cause) when the IOP sets the
+// flag of the cause (0 to 31) and interrupts. One handler a cause.
+//------------------------------------------------------------------------------
+fnc AddSbusHandler(EE a0, EE a1) \s0                    // cause, func
 {
-    sltiu t0, a0, 16
-    if (t0 <> zero)
+    sltiu t0, a0, 32
+    if (t0 == zero)
     {
-        sll t0, a0, 2
+        return -1
+    }
+
+    sll t0, a0, 2
+    lui t1, $8001
+    addu t0, t0, t1
+    lw t1, :K.SbusHandlers(t0)
+    if (t1 <> zero)
+    {
+        return -1
+    }
+
+    s0 = a0
+    sw a1, :K.SbusHandlers(t0)
+    call EnableIntc(1)
+    return s0
+}
+
+
+//------------------------------------------------------------------------------
+fnc RemoveSbusHandler(EE a0)                            // cause
+{
+    sltiu t0, a0, 32
+    if (t0 == zero)
+    {
+        return -1
+    }
+
+    sll t0, a0, 2
+    lui t1, $8001
+    addu t0, t0, t1
+    lw t1, :K.SbusHandlers(t0)
+    if (t1 == zero)
+    {
+        return -1
+    }
+
+    sw zero, :K.SbusHandlers(t0)
+    return a0
+}
+
+
+//------------------------------------------------------------------------------
+// Only flags with a handler are touched: the others report the state of the IOP
+//------------------------------------------------------------------------------
+fnc RunSbusHandlers(void) \s0,s1
+{
+    for (s1 = 0; s1 < 32; s1++)
+    {
+        sll t0, s1, 2
         lui t1, $8001
         addu t0, t0, t1
-        sw a1, :K.ExceptionHandlers(t0)
+        lw s0, :K.SbusHandlers(t0)
+        if (s0 <> zero)
+        {
+            setreg t0, $b000f230
+            lw t1, $0(t0)
+            addiu t2, zero, 1
+            sllv t2, t2, s1
+            and t1, t1, t2
+            if (t1 <> zero)
+            {
+                sw t2, $0(t0)               // clears it
+                jalr s0
+                daddu a0, s1, zero
+
+                di
+            }
+        }
+    }
+}
+
+
+//------------------------------------------------------------------------------
+fnc SetPgifHandler(EE a0)                               // func
+{
+    lui t0, $8001
+    sw a0, :K.PgifHandler(t0)
+}
+
+
+//------------------------------------------------------------------------------
+fnc RunPgifHandler(void)
+{
+    lui t0, $8001
+    lw t0, :K.PgifHandler(t0)
+    if (t0 <> zero)
+    {
+        jalr t0
+        addiu a0, zero, 15
+
+        di
     }
 }

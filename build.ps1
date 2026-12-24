@@ -9,7 +9,7 @@ function Build([string[]]$Options, [string]$Folder, [string[]]$Files) {
     & $Compiler -q @Options @($Files | ForEach-Object { Join-Path "$src\$Folder" "$_.cds" })
     if ($LASTEXITCODE) { Pop-Location; throw "$Folder did not compile" }
 }
-Build @('-o', "$out\EeKernel.bin", '-base', '0x80000000', '-map', "$out\EeKernel.map") 'ee' @('Layout', 'Kernel', 'Syscalls', 'Thread', 'Semaphore', 'Interrupt', 'Sif', 'System', 'Loader')
+Build @('-o', "$out\EeKernel.bin", '-base', '0x80000000', '-map', "$out\EeKernel.map") 'ee' @('Layout', 'Kernel', 'Syscalls', 'Thread', 'Semaphore', 'Interrupt', 'Fault', 'Sif', 'System', 'Gs', 'Print', 'Loader')
 Build @('-iop', '-o', "$out\IopKernel.bin", '-base', '0', '-map', "$out\IopKernel.map") 'iop' @(Get-Content "$src\iop\files.txt")
 & $Compiler -q -elf "$out\OpSystem.elf" $OpSystem
 if ($LASTEXITCODE) { Pop-Location; throw 'OpSystem did not compile' }

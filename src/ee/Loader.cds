@@ -172,6 +172,14 @@ fnc ExecPS2(EE a0, EE a1, EE a2, EE a3) \s0,s1          // entry, gp, argc, argv
     addiu t1, t0, $600                      // handler lists
     addiu t2, t0, $680
     call ClearWords(t1, t2)
+    lui t0, $8001
+    addiu t1, t0, $700                      // exception handlers
+    addiu t2, t0, $740
+    call ClearWords(t1, t2)
+    lui t0, $8001
+    addiu t1, t0, $a80                      // line, SBUS and PGIF handlers, GS parameters
+    addiu t2, t0, $b40
+    call ClearWords(t1, t2)
     setreg t1, $80011400                    // handlers
     setreg t2, $80013000                    // and alarms
     call ClearWords(t1, t2)
@@ -304,4 +312,13 @@ fnc LoadExecPS2(EE a0, EE a1, EE a2) \s0,s1,s2          // path, argc, argv
 fnc Exit(void)
 {
     call LoadExecPS2(:Text.OpSystemPath, 0, 0)
+}
+
+
+//------------------------------------------------------------------------------
+fnc ExecOsd(EE a0, EE a1)                               // argc, argv
+{
+    daddu t0, a0, zero
+    daddu t1, a1, zero
+    call LoadExecPS2(:Text.OpSystemPath, t0, t1)
 }

@@ -56,6 +56,7 @@ KernelStart:
     call InitMemory()
     call InitLibraries()
     call InitVblank()
+    call InitNvm()
     call LoadModules()
     call RunCallbacks()
 
@@ -78,6 +79,10 @@ string Text.Banner "PX86 IOP kernel\n"
 //==============================================================================
 
 Exception:
+    mfc0 k0, cause
+    andi k0, k0, $7c
+    lw k0, :V.Exceptions(k0)                // never set for interrupts and system calls
+    bne k0, zero, :Exception.installed
     addiu k0, sp, -$b8                      // the context goes on the interrupted stack
 
     sw at, $4(k0)
@@ -151,16 +156,39 @@ Exception:
         call PrintHex(a0)
         mfc0 a0, badvaddr
         call PrintHex(a0)
-        lw a0, $7c(s0)
+        lw a0, $88(s0)
         call PrintHex(a0)
+        call Print(:Text.Registers)
+        for (s1 = 0; s1 < 128; s1 += 4)
+        {
+            andi t0, s1, 31
+            if (t0 == zero)
+            {
+                call Print(:Text.Newline)
+            }
+
+            addu t0, s0, s1
+            lw a0, $0(t0)
+            call PrintHex(a0)
+        }
+
         call Print(:Text.Newline)
 
     Exception.halt:
         beq zero, zero, :Exception.halt
         nop
 
-string Text.Fault "IOP kernel: exception; cause, pc, address, ra: "
+string Text.Fault "IOP kernel: exception; cause, pc, address, status: "
+string Text.Registers "\nregisters, 8 a line, from zero (shown as fffffffe) to ra; k0 and k1 are not kept:"
 string Text.Newline "\n"
+
+    Exception.installed:                    // library excepman: the code follows two words
+        mfc0 k0, cause
+        andi k0, k0, $7c
+        lw k0, :V.Exceptions(k0)
+        addiu k0, k0, 8
+        jr k0
+        nop
 
     Exception.interrupt:
         call DispatchInterrupts()

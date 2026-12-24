@@ -10,7 +10,7 @@ It needs `CD3_Compile.exe` from the CodeDesigner3.2a repository next to this one
 
 1. Both processors start at `$bfc00000`. `Reset.cds` reads the processor ID and jumps through `StartTable`.
 2. EE: copies the EE kernel to `$80000000`. IOP: copies the IOP kernel to `$00000000`.
-3. The IOP kernel starts the ROM modules listed in `src/reset/IopConf.txt` (none yet) and tells the EE it is up.
+3. The IOP kernel fills in the console ID and settings if the NVM has none, starts the ROM modules listed in `src/reset/IopConf.txt` (none yet) and tells the EE it is up.
 4. The EE kernel loads `OpSystem.elf` from ROM and starts it with the ExecPS2 system call.
 5. `OpSystem.cds` is a stub: an endless loop.
 
@@ -20,8 +20,16 @@ ROM file names have at most 9 characters, so `OpSystem.elf` is stored as `OPSYST
 | --- | --- |
 | `src/reset` | reset vector, ROM directory and file list |
 | `src/ee` | EE kernel: threads, semaphores, interrupts, alarms, SIF, TLB, program loading |
-| `src/iop` | IOP kernel: sysmem, loadcore, intrman, dmacman, heaplib, vblank, secrman |
+| `src/iop` | IOP kernel: sysmem, loadcore, intrman, dmacman, heaplib, vblank, secrman, excepman; NVM setup |
 | `src/opsystem` | the program that runs after boot |
+
+## Console ID and settings
+
+`src/iop/Nvm.cds` holds the iLink ID (`12-34-56-78-9a-bc-de-f0`) and the settings (USA, English, US Central time,
+12 hour clock, 4:3). At every IOP start it asks the disc controller for the stored values with S-commands `$12`, `$41`
+and `$36`, and writes only what is blank, with `$13`, `$40`/`$42`/`$43` and `$3e`. It then reads the ID back and says on
+the serial port if the controller did not store it. Everybody who uses this ROM unchanged has the same ID.
+The video standard is not a setting: the EE kernel starts in NTSC, and the `A` in ROMVER marks the console as American.
 
 ## Original work
 

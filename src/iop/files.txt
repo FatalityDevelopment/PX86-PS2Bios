@@ -6,3 +6,5 @@ Exports
 Interrupt
 Dma
 Heap
+Exceptions
+Nvm

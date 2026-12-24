@@ -15,13 +15,13 @@ nop
 
 address $80000080                           // performance counter
 
-j :Exception
+j :DebugFault
 nop
 
 
 address $80000100                           // debug
 
-j :Exception
+j :DebugFault
 nop
 
 
@@ -74,9 +74,13 @@ KernelStart:
 
 Interrupt:
     lui k1, $8001
+    lw k0, :K.LineMask(k1)
+    bne k0, zero, :Interrupt.line           // a program installed a handler of its own
     lw k0, :K.Nest(k1)
-    bne k0, zero, :Interrupt.nested
-    lw k0, :K.Current(k1)                   // first level: registers go to the running thread
+
+    Interrupt.kernel:
+        bne k0, zero, :Interrupt.nested
+        lw k0, :K.Current(k1)               // first level: registers go to the running thread
 
     sq ra, $1f0(k0)
     jal :SaveContext
@@ -129,6 +133,38 @@ Interrupt:
 
         j :RestoreContext
         daddu k0, s0, zero
+
+    //--------------------------------------------------------------------------
+    // SetVInterruptHandler: the program's handler gets the interrupt as it came,
+    // with only k0 and k1 changed, and leaves with eret
+    //--------------------------------------------------------------------------
+    Interrupt.line:
+        lw k0, :K.LineMask(k1)
+        mfc0 k1, cause
+        and k0, k0, k1
+        mfc0 k1, status
+        and k0, k0, k1
+        bne k0, zero, :Interrupt.installed
+        lui k1, $8001
+
+        beq zero, zero, :Interrupt.kernel
+        lw k0, :K.Nest(k1)
+
+    Interrupt.installed:
+        sll k0, k0, 21                      // line 2 (INTC) is now the sign
+        bltz k0, :Interrupt.jump
+        addiu k1, k1, 8
+
+        sll k0, k0, 1                       // line 3 (DMAC)
+        bltz k0, :Interrupt.jump
+        addiu k1, k1, 4
+
+        addiu k1, k1, 16                    // line 7 (processor timer)
+
+    Interrupt.jump:
+        lw k0, :K.LineHandlers(k1)
+        jr k0
+        nop
 
 
 //==============================================================================
@@ -190,52 +226,6 @@ Exception:
         lui k1, $8001
         j :RestoreContext
         lw k0, :K.Current(k1)
-
-
-//==============================================================================
-// Other exceptions
-//==============================================================================
-
-Fault:                                      // k0 = cause code * 4
-    lui k1, $8001
-    addu k1, k1, k0
-    lw k1, :K.ExceptionHandlers(k1)
-    beq k1, zero, :Fault.report
-    nop
-
-    jr k1
-    nop
-
-    Fault.report:
-        setreg k0, $8001c000
-        sq ra, $1f0(k0)
-        jal :SaveContext
-        nop
-
-        daddu s0, k0, zero
-        setreg sp, $80070000
-        call Print(:Text.Fault)
-        mfc0 a0, cause
-        call PrintHex(a0)
-        call Print(:Text.At)
-        lw a0, :Ctx.Epc(s0)
-        call PrintHex(a0)
-        call Print(:Text.Address)
-        mfc0 a0, badvaddr
-        call PrintHex(a0)
-        call Print(:Text.Newline)
-        setreg t0, $b20000e0                // red screen
-        addiu t1, zero, $ff
-        sd t1, $0(t0)
-
-    Fault.halt:
-        beq zero, zero, :Fault.halt
-        nop
-
-string Text.Fault "EE kernel: exception, cause "
-string Text.At " at "
-string Text.Address " address "
-string Text.Newline "\n"
 
 
 //==============================================================================

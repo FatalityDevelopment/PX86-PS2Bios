@@ -203,6 +203,23 @@ Lib.secrman:
     hexcode :Nothing                        // 7
     hexcode 0
 
+Lib.excepman:
+    hexcode $41c00000
+    hexcode 0
+    hexcode $00000102
+    hexcode $65637865                       // "excepman"
+    hexcode $6e616d70
+    hexcode :Nothing                        // 0
+    hexcode :Nothing                        // 1
+    hexcode :Nothing                        // 2
+    hexcode :ExceptionTable                 // 3
+    hexcode :AddException                   // 4
+    hexcode :AddPriorityException           // 5
+    hexcode :AddDefaultException            // 6
+    hexcode :RemoveException                // 7
+    hexcode :RemoveDefaultException         // 8
+    hexcode 0
+
 
 //==============================================================================
 // Registration
@@ -212,6 +229,7 @@ fnc InitLibraries(void)
 {
     call RegisterLibrary(:Lib.sysmem)
     call RegisterLibrary(:Lib.loadcore)
+    call RegisterLibrary(:Lib.excepman)
     call RegisterLibrary(:Lib.intrman)
     call RegisterLibrary(:Lib.dmacman)
     call RegisterLibrary(:Lib.heaplib)

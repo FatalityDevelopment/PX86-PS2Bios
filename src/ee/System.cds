@@ -38,8 +38,11 @@ fnc InitHardware(void)
     sd t1, $0(t0)
     call GsPutImr($ff00)
     lui t0, $8001
-    setreg t1, $00012010                    // English, 4:3
+    setreg t1, $d3012010                    // GMT-6 (US Central), English, 4:3
     sw t1, :K.OsdConfig(t0)
+    setreg t1, $01026000                    // English, month/day/year, 12 hour clock
+    sw t1, :K.OsdConfig2(t0)
+    call SetGsCrt(1, 2, 1)                  // NTSC, interlaced
     call EnableDmac(6)
     setreg t0, $b000f220                    // tell the IOP that this side of the SIF is ready
     lui t1, 1
@@ -315,9 +318,67 @@ fnc ProbeTlbEntry(EE a0, EE a1, EE a2, EE a3)           // high, mask, low0, low
 }
 
 
+//------------------------------------------------------------------------------
+// ExpandScratchPad(page): memory from page on, 8 KB, continues the scratchpad at
+// $70004000. 0 takes it away again.
+//------------------------------------------------------------------------------
+fnc ExpandScratchPad(EE a0) \s0
+{
+    andi t0, a0, $fff
+    if (t0 <> zero)
+    {
+        return -1
+    }
+
+    s0 = a0
+    setreg a2, $70004000
+    mtc0 a2, entryhi
+    tlbp
+    mfc0 t9, index
+    if (s0 == zero)
+    {
+        bltz t9, :ExpandScratchPad.done
+        sll t1, t9, 13
+
+        lui a2, $e000
+        addu a2, a2, t1
+        daddu t0, zero, zero
+        call SetTlbEntry(t9, 0, a2, 0)
+
+        ExpandScratchPad.done:
+            return 0
+    }
+
+    srl a3, s0, 6
+    addiu t0, a3, $5f                       // the second page
+    addiu a3, a3, $1f                       // cached, writable, valid, global
+    bltz t9, :ExpandScratchPad.new
+    nop
+
+    call SetTlbEntry(t9, 0, a2, a3)
+    return 0
+
+    ExpandScratchPad.new:
+        daddu t8, t0, zero
+        call PutTlbEntry(0, a2, a3, t8)
+        sra v0, v0, 31                      // an index gives 0, a full TLB -1
+}
+
+
 //==============================================================================
 // Processor registers
 //==============================================================================
+
+//------------------------------------------------------------------------------
+// CpuConfig(value): the switches are for the caches; returns what is set
+//------------------------------------------------------------------------------
+fnc CpuConfig(EE a0)                                    // value
+{
+    mfc0 v0, config
+}
+
+
+//------------------------------------------------------------------------------
 
 GetCop0:                                    // number in a0; each row is jr ra / mfc0 v0, $n
     andi t0, a0, 31
@@ -395,59 +456,6 @@ GetCop0:                                    // number in a0; each row is jr ra /
 
 
 //==============================================================================
-// GS
-//==============================================================================
-
-//------------------------------------------------------------------------------
-// SetGsCrt(interlace, mode, field). Mode 2 NTSC, 3 PAL; others use NTSC timing.
-// Only the fields that select the standard are programmed.
-//------------------------------------------------------------------------------
-fnc SetGsCrt(EE a0, EE a1, EE a2)                       // interlace, mode, field
-{
-    setreg t0, $b2000000
-    setreg t1, $40804504                    // CMOD = 2: NTSC
-    if (a1 == 3)
-    {
-        setreg t1, $40806504                // CMOD = 3: PAL
-    }
-
-    dsll32 t1, t1, 0
-    dsrl32 t1, t1, 0
-    addiu t2, zero, 7
-    dsll32 t2, t2, 0
-    or t1, t1, t2
-    sd t1, $10(t0)                          // SMODE1
-    andi t1, a0, 1
-    andi t2, a2, 1
-    sll t2, t2, 1
-    or t1, t1, t2
-    sd t1, $20(t0)                          // SMODE2: interlace, field or frame
-    addiu t1, zero, 8
-    sd t1, $30(t0)                          // SRFSH
-}
-
-
-//------------------------------------------------------------------------------
-fnc GsGetImr(void)
-{
-    lui t0, $8001
-    ld v0, :K.GsImr(t0)
-}
-
-
-//------------------------------------------------------------------------------
-fnc GsPutImr(EE a0)                                     // mask; returns the previous mask
-{
-    lui t0, $8001
-    ld v0, :K.GsImr(t0)
-    sd a0, :K.GsImr(t0)
-
-    setreg t1, $b2001010
-    sd a0, $0(t1)
-}
-
-
-//==============================================================================
 // System configuration
 //==============================================================================
 
@@ -519,9 +527,21 @@ fnc ReturnZero(void)
 
 
 //------------------------------------------------------------------------------
-fnc InterruptIop(EE a0)                                 // SBUS interrupt to the IOP
+// Interrupt2Iop(cause): sets the cause's flag, then interrupts the IOP
+//------------------------------------------------------------------------------
+fnc InterruptIop(EE a0)                                 // cause
 {
-    setreg t0, $b000f240
+    sltiu t0, a0, 32
+    if (t0 == zero)
+    {
+        return -1
+    }
+
+    addiu t1, zero, 1
+    sllv t1, t1, a0
+    setreg t0, $b000f220
+    sw t1, $0(t0)
+    addiu t0, t0, $20
     lui t1, $0004
     sw t1, $0(t0)
     return 0
@@ -553,7 +573,7 @@ fnc GetSyscall(EE a0)                                   // number
 
 
 //==============================================================================
-// Memory and messages
+// Memory
 //==============================================================================
 
 fnc CopyBytes(EE a0, EE a1, EE a2)                      // to, from, count
@@ -571,40 +591,24 @@ fnc CopyBytes(EE a0, EE a1, EE a2)                      // to, from, count
 
 
 //------------------------------------------------------------------------------
-fnc Print(EE a0)                                        // text
-{
-    setreg t0, $b000f180
-    while (1)
-    {
-        lbu t1, $0(a0)
-        if (t1 == zero)
-        {
-            break
-        }
-
-        sb t1, $0(t0)
-        addiu a0, a0, 1
-    }
-}
-
-
+// FindAddress(from, to, value): where a word is, or 0
 //------------------------------------------------------------------------------
-fnc PrintHex(EE a0)                                     // value
+fnc FindAddress(EE a0, EE a1, EE a2)                    // from, to, value
 {
-    setreg t0, $b000f180
-    addiu t1, zero, 28
+    sll a2, a2, 0
 
-    PrintHex.digit:
-        srlv t2, a0, t1
-        andi t2, t2, 15
-        slti t3, t2, 10
-        if (t3 == zero)
-        {
-            addiu t2, t2, 7
-        }
+    FindAddress.next:
+        sltu t0, a0, a1
+        beq t0, zero, :FindAddress.none
+        nop
 
-        addiu t2, t2, $30
-        addiu t1, t1, -4
-        bgez t1, :PrintHex.digit
-        sb t2, $0(t0)
+        lw t0, $0(a0)
+        bne t0, a2, :FindAddress.next
+        addiu a0, a0, 4
+
+    addiu v0, a0, -4
+    return v0
+
+    FindAddress.none:
+        return 0
 }

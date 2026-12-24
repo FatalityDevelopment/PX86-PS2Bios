@@ -1250,38 +1250,16 @@ fnc TakeDiscEntry(EE a0, EE a1) \s0,s1                  // entry on the disc, wh
 //------------------------------------------------------------------------------
 fnc OpenDisc(void) \s0,s1,s2
 {
-    call OpenRpc()
-    blez v0, :OpenDisc.noDrive
-    nop
-
-    setreg s0, :Rpc.Drive
-    lw t0, $0(s0)
-    if (t0 == zero)
+    call DriveReady()
+    if (v0 == zero)
     {
-        call StartBind(:Service.Drive, :Rpc.Drive)
-        call WaitIop()
+        call ConnectDrive()
+        setreg t0, :Disc                    // UpdateDisc need not do it again
+        addiu t1, zero, 1
+        sw t1, :Disc.Step(t0)
     }
 
-    lw t0, $0(s0)
-    beq t0, zero, :OpenDisc.noDrive
-    setreg s0, :Rpc.Reader
-
-    lw t0, $0(s0)
-    if (t0 == zero)
-    {
-        call StartBind(:Service.Reader, :Rpc.Reader)
-        call WaitIop()
-    }
-
-    lw t0, $0(s0)
-    beq t0, zero, :OpenDisc.noDrive
-    nop
-
-    setreg t0, :Disc                        // UpdateDisc need not do it again
-    addiu t1, zero, 3
-    sw t1, :Disc.Step(t0)
-
-    for (s1 = 0; s1 < 200; s1++)            // it may still find out what disc it is
+    while (1)                               // until the drive knows what disc it is
     {
         call StartCall(:Rpc.Drive, :Drive.GetType, 0, 4)
         call WaitIop()
@@ -1343,9 +1321,6 @@ fnc OpenDisc(void) \s0,s1,s2
     setreg t0, :Files
     sw t1, :Work.Disc(t0)
     return 0
-
-    OpenDisc.noDrive:
-        return :Text.CannotRead
 }
 
 

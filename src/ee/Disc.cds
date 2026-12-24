@@ -20,7 +20,6 @@ define Entry.Size           $0a
 define Entry.Name           $21
 
 define Disc.AskEvery        15              // frames
-define Disc.TryEvery        60
 
 
 //==============================================================================
@@ -87,7 +86,7 @@ fnc UpdateDisc(void) \s0
         sb zero, $0(t1)
         sw zero, :Disc.IdState(s0)          // Id.Reading
         sw zero, :Disc.Tries(s0)
-        addiu t0, zero, 3                   // ask for the type
+        addiu t0, zero, 1                   // ask for the type
         sw zero, :Disc.Pause(s0)
     }
 
@@ -99,44 +98,15 @@ fnc UpdateDisc(void) \s0
     nop
 
 
-    //---------------------------------------------------------------- 0 to 2: connect
+    //---------------------------------------------------------------- 0: connect
     UpdateDisc.connect:
-        call OpenRpc()
-        if (v0 <= 0)                        // the IOP is still starting
-        {
-            return
-        }
-
+        call ConnectDrive()
         sw zero, :Disc.Pause(s0)
-        call StartBind(:Service.Drive, :Rpc.Drive)
         call NextStep(1)
         return
 
-    UpdateDisc.drive:
-        setreg t0, :Rpc.Drive
-        lw t0, $0(t0)
-        if (t0 == zero)
-        {
-            goto :UpdateDisc.noDrive
-        }
 
-        call StartBind(:Service.Reader, :Rpc.Reader)
-        call NextStep(2)
-        return
-
-    UpdateDisc.reader:
-        setreg t0, :Rpc.Reader
-        lw t0, $0(t0)
-        if (t0 == zero)
-        {
-            goto :UpdateDisc.noDrive
-        }
-
-        call NextStep(3)
-        return
-
-
-    //---------------------------------------------------------------- 3, 4: type
+    //---------------------------------------------------------------- 1, 2: type
     UpdateDisc.ask:
         lw t0, :Disc.Pause(s0)
         if (t0 != zero)
@@ -149,7 +119,7 @@ fnc UpdateDisc(void) \s0
         addiu t0, zero, :Disc.AskEvery
         sw t0, :Disc.Pause(s0)
         call StartCall(:Rpc.Drive, :Drive.GetType, 0, 4)
-        call NextStep(4)
+        call NextStep(2)
         return
 
     UpdateDisc.type:
@@ -173,16 +143,16 @@ fnc UpdateDisc(void) \s0
             if (t1 == :Id.Reading)
             {
                 call ReadSector(:Volume.Sector)
-                call NextStep(5)
+                call NextStep(3)
                 return
             }
         }
 
-        call NextStep(3)
+        call NextStep(1)
         return
 
 
-    //---------------------------------------------------------------- 5 to 7: game ID
+    //---------------------------------------------------------------- 3 to 5: game ID
     UpdateDisc.volume:
         call CheckVolume()
         if (v0 == zero)
@@ -201,7 +171,7 @@ fnc UpdateDisc(void) \s0
         call LoadWord(a0)
         sw v0, :Disc.Block(s0)
         call ReadSector(v0)
-        call NextStep(6)
+        call NextStep(4)
         return
 
     UpdateDisc.directory:
@@ -215,7 +185,7 @@ fnc UpdateDisc(void) \s0
         if (v0 != zero)
         {
             call ReadSector(v0)
-            call NextStep(7)
+            call NextStep(5)
             return
         }
 
@@ -251,7 +221,7 @@ fnc UpdateDisc(void) \s0
 
     UpdateDisc.setId:
         sw t0, :Disc.IdState(s0)
-        call NextStep(3)
+        call NextStep(1)
         return
 
 
@@ -266,35 +236,27 @@ fnc UpdateDisc(void) \s0
             sw t0, :Disc.IdState(s0)
         }
 
-        call NextStep(3)
-        return
-
-    UpdateDisc.noDrive:                     // CDVDFSV may only start later
-        addiu t0, zero, :Disc.TryEvery
-        sw t0, :Disc.Pause(s0)
-        call NextStep(8)
-        return
-
-    UpdateDisc.retry:
-        lw t0, :Disc.Pause(s0)
-        addiu t0, t0, -1
-        sw t0, :Disc.Pause(s0)
-        if (t0 == zero)
-        {
-            call NextStep(0)
-        }
+        call NextStep(1)
 }
 
 UpdateDisc.steps:
     hexcode :UpdateDisc.connect
-    hexcode :UpdateDisc.drive
-    hexcode :UpdateDisc.reader
     hexcode :UpdateDisc.ask
     hexcode :UpdateDisc.type
     hexcode :UpdateDisc.volume
     hexcode :UpdateDisc.directory
     hexcode :UpdateDisc.settings
-    hexcode :UpdateDisc.retry               // 8: there is no drive
+
+
+//------------------------------------------------------------------------------
+// Waits until both services of the drive are ready
+//------------------------------------------------------------------------------
+fnc ConnectDrive(void)
+{
+    call OpenRpc()
+    call WaitService(:Service.Drive, :Rpc.Drive)
+    call WaitService(:Service.Reader, :Rpc.Reader)
+}
 
 
 //------------------------------------------------------------------------------
@@ -304,7 +266,7 @@ fnc DriveReady(void)
 {
     setreg t0, :Disc
     lw t0, :Disc.Step(t0)
-    addiu t0, t0, -3                        // 3 to 7
+    addiu t0, t0, -1                        // 1 to 5
     sltiu v0, t0, 5
 }
 

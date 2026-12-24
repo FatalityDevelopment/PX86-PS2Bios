@@ -312,7 +312,7 @@ define Rpc.Reply.Bus        $00f013c0
 define Pad.Frames           $20f01440       // PADMAN writes two frames of 64 bytes in turn
 define Pad.Frames.Bus       $00f01440
 
-define Rpc.State            $00             // offsets from Rpc: 0 = not tried, 1 = ready, below 0 = failed
+define Rpc.State            $00             // offsets from Rpc: 0 = not connected yet, 1 = ready
 define Rpc.Commands         $04             // where the IOP takes commands
 define Rpc.Service          $08             // the service of the last request
 define Rpc.Serial           $0c

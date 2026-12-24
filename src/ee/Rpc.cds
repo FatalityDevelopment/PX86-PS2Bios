@@ -36,8 +36,8 @@ fnc SetSifReg(EE a0, EE a1)                             // number, value
 //==============================================================================
 
 //------------------------------------------------------------------------------
-// Connects to the IOP the first time. Returns 1 if remote calls work, 0 if the IOP does
-// not take commands yet, or below 0 if connecting failed.
+// Connects to the IOP the first time: waits until it takes commands, then tells it where
+// this program takes them, and starts remote calls.
 //------------------------------------------------------------------------------
 fnc OpenRpc(void) \s0
 {
@@ -46,23 +46,21 @@ fnc OpenRpc(void) \s0
     if (t0 == zero)
     {
         setreg t0, :Sif.IopFlags
-        lw t0, $0(t0)
-        lui t1, 2
-        and t0, t0, t1
-        if (t0 != zero)
-        {
-            call ConnectIop()
-            sw v0, :Rpc.State(s0)
-        }
-    }
 
-    lw v0, :Rpc.State(s0)
+    OpenRpc.iop:
+        lw t1, $0(t0)
+        lui t2, 2
+        and t1, t1, t2
+        beq t1, zero, :OpenRpc.iop
+        nop
+
+        call ConnectIop()
+        addiu t0, zero, 1
+        sw t0, :Rpc.State(s0)
+    }
 }
 
 
-//------------------------------------------------------------------------------
-// Tells the IOP where this program takes commands. Returns 1, or what failed: -1 command
-// address, -2 receive buffer, -3 start of remote calls.
 //------------------------------------------------------------------------------
 fnc ConnectIop(void) \s0,s1
 {
@@ -76,12 +74,11 @@ fnc ConnectIop(void) \s0,s1
     if (s0 == zero)
     {
         setreg s1, :Cmd.Init                // the first one
+
+    ConnectIop.address:                     // the IOP stores it when it is ready for commands
         call GetSifReg(2)
-        s0 = v0
-        if (s0 == zero)
-        {
-            return -1
-        }
+        beq v0, zero, :ConnectIop.address
+        daddu s0, v0, zero
 
         call SetSifReg(:Cmd.SetBuffer, s0)
     }
@@ -100,10 +97,6 @@ fnc ConnectIop(void) \s0,s1
     setreg t1, :Rpc.Rx.Bus
     sw t1, $10(t0)
     call SendCommand(0)
-    if (v0 == zero)
-    {
-        return -2
-    }
 
     call GetSifReg(:Cmd.Init)               // have remote calls been started?
     if (v0 == zero)
@@ -117,21 +110,9 @@ fnc ConnectIop(void) \s0,s1
         addiu t1, zero, 1
         sw t1, :Pkt.Option(t0)
         call SendCommand(0)
-        if (v0 == zero)
-        {
-            return -3
-        }
-
         call WaitCommand(:Cmd.SetSoftReg)
-        if (v0 == zero)
-        {
-            return -3
-        }
-
         call SetSifReg(:Cmd.Init, 1)
     }
-
-    return 1
 }
 
 
@@ -140,7 +121,7 @@ fnc ConnectIop(void) \s0,s1
 //==============================================================================
 
 //------------------------------------------------------------------------------
-// Finds a service on the IOP. Returns 0 if there is none.
+// Asks the IOP for a service. Returns 0 if there is none now.
 //------------------------------------------------------------------------------
 fnc Bind(EE a0, EE a1) \s0                              // number of the service, service to fill in
 {
@@ -152,8 +133,24 @@ fnc Bind(EE a0, EE a1) \s0                              // number of the service
 
 
 //------------------------------------------------------------------------------
-// Finds a service. If its module does not run yet, LOADFILE loads modules from ROM first.
-// Returns 0 if there is no such service then either.
+// Waits until a service is ready. The IOP knows that, so this asks it until the answer is
+// yes: a module offers its services only after this program has connected.
+//------------------------------------------------------------------------------
+fnc WaitService(EE a0, EE a1) \s0,s1                    // number of the service, service to fill in
+{
+    s0 = a0
+    s1 = a1
+
+    WaitService.ask:
+        call Bind(s0, s1)
+        beq v0, zero, :WaitService.ask
+        nop
+}
+
+
+//------------------------------------------------------------------------------
+// Waits until a service is ready. If its module does not run yet, LOADFILE loads modules
+// from ROM first.
 //------------------------------------------------------------------------------
 fnc OpenService(EE a0, EE a1, EE a2) \s0,s1,s2          // number, service to fill in, names of
 {                                                       // modules, ended by 0
@@ -163,15 +160,10 @@ fnc OpenService(EE a0, EE a1, EE a2) \s0,s1,s2          // number, service to fi
     call Bind(s0, s1)
     if (v0 != zero)
     {
-        return 1
+        return
     }
 
-    call BindSoon(:Service.Loadfile, :Rpc.Loadfile)
-    if (v0 == zero)
-    {
-        return 0
-    }
-
+    call WaitService(:Service.Loadfile, :Rpc.Loadfile)
     while (1)
     {
         lw a0, $0(s2)
@@ -184,48 +176,12 @@ fnc OpenService(EE a0, EE a1, EE a2) \s0,s1,s2          // number, service to fi
         addiu s2, s2, 4
     }
 
-    call BindSoon(s0, s1)
-    if (v0 != zero)
-    {
-        addiu v0, zero, 1
-    }
+    call WaitService(s0, s1)
 }
 
 
 //------------------------------------------------------------------------------
-// Bind for a service that is about to start: the modules on the IOP can only offer theirs
-// after this program has connected. Tries for about a tenth of a second. Returns 0 if there
-// is none.
-//------------------------------------------------------------------------------
-fnc BindSoon(EE a0, EE a1) \s0,s1,s2                    // number of the service, service to fill in
-{
-    s0 = a0
-    s1 = a1
-    addiu s2, zero, 100
-
-    BindSoon.try:
-        call Bind(s0, s1)
-        bne v0, zero, :BindSoon.end
-        lui t0, 1
-
-    BindSoon.wait:
-        bne t0, zero, :BindSoon.wait
-        addiu t0, t0, -1
-
-        addiu s2, s2, -1
-        bne s2, zero, :BindSoon.try
-        nop
-
-        daddu v0, zero, zero
-
-    BindSoon.end:
-        nop
-}
-
-
-//------------------------------------------------------------------------------
-// Returns 0 if LOADFILE does not answer. What it answers does not matter: a module that
-// runs already is an error to it, and a missing one shows when its service is bound.
+// What LOADFILE answers does not matter: a module that runs already is an error to it
 //------------------------------------------------------------------------------
 fnc LoadModule(EE a0) \s0                               // path
 {
@@ -245,8 +201,7 @@ fnc LoadModule(EE a0) \s0                               // path
 
 
 //------------------------------------------------------------------------------
-// Calls a function of a service with Rpc.Args. The answer is in Rpc.Reply. Returns 0 if
-// none came.
+// Calls a function of a service with Rpc.Args. The answer is in Rpc.Reply.
 //------------------------------------------------------------------------------
 fnc RemoteCall(EE a0, EE a1, EE a2, EE a3)              // service, function, bytes of arguments,
 {                                                       // of the answer
@@ -309,7 +264,7 @@ fnc StartCall(EE a0, EE a1, EE a2, EE a3) \s0,s1,s2,s3  // as RemoteCall
 
 
 //------------------------------------------------------------------------------
-// Returns 0 if no answer comes
+// Waits for the end of the request in Rpc.Tx
 //------------------------------------------------------------------------------
 fnc WaitAnswer(void)
 {
@@ -460,8 +415,7 @@ fnc ClearQuads(EE a0, EE a1)                            // address, count of 16 
 
 
 //------------------------------------------------------------------------------
-// Sends Rpc.Tx, and before it a0 bytes of Rpc.Args to the server's buffer. Returns 0 if
-// the transfer does not start or end.
+// Sends Rpc.Tx, and before it a0 bytes of Rpc.Args to the server's buffer
 //------------------------------------------------------------------------------
 fnc SendCommand(EE a0)                                  // bytes of arguments, or 0
 {
@@ -495,36 +449,30 @@ fnc SendCommand(EE a0)                                  // bytes of arguments, o
 
 
 //------------------------------------------------------------------------------
-// Sends the entries of Rpc.Transfers. Returns 0 if that does not start or end.
+// Sends the entries of Rpc.Transfers and waits until they are on the IOP. Returns 1.
 //------------------------------------------------------------------------------
-fnc StartTransfers(EE a0) \s0,s1                        // how many
+fnc StartTransfers(EE a0) \s0                           // how many
 {
-    daddu a1, a0, zero
-    setreg a0, :Rpc.Transfers
-    addiu v1, zero, :Sys.SifSetDma
-    syscall
-    if (v0 == zero)
-    {
-        return 0
-    }
+    s0 = a0
+
+    StartTransfers.start:                   // 0: the kernel has no room for them yet
+        setreg a0, :Rpc.Transfers
+        daddu a1, s0, zero
+        addiu v1, zero, :Sys.SifSetDma
+        syscall
+        beq v0, zero, :StartTransfers.start
+        nop
 
     s0 = v0
-    lui s1, 2                               // tries
 
     StartTransfers.wait:
         daddu a0, s0, zero
         addiu v1, zero, :Sys.SifDmaStat
         syscall
-        bltz v0, :StartTransfers.sent
-        addiu s1, s1, -1
-
-        bne s1, zero, :StartTransfers.wait
+        bgez v0, :StartTransfers.wait
         nop
 
-    return 0
-
-    StartTransfers.sent:
-        return 1
+    return 1
 }
 
 
@@ -533,37 +481,25 @@ fnc StartTransfers(EE a0) \s0,s1                        // how many
 //==============================================================================
 
 //------------------------------------------------------------------------------
-// Waits for a command from the IOP and drops all others. Returns 0 if it does not come.
+// Waits for a command from the IOP and drops all others.
 // Cmd.End only counts when it answers the request in Rpc.Tx.
 //------------------------------------------------------------------------------
 fnc WaitCommand(EE a0) \s0,s1                           // command
 {
     s0 = a0
-    lui s1, $0080                           // tries
 
     WaitCommand.look:
         setreg t0, :Dma.FromIop
         lw t0, $0(t0)
         andi t0, t0, $100
-        bne t0, zero, :WaitCommand.next     // nothing came yet
+        bne t0, zero, :WaitCommand.look     // nothing came yet
         nop
 
         call CheckCommand(s0)
-        daddu t0, v0, zero
-        if (t0 != zero)
-        {
-            call KeepReceiving()
-            return 1
-        }
-
+        s1 = v0
         call KeepReceiving()
-
-    WaitCommand.next:
-        addiu s1, s1, -1
-        bne s1, zero, :WaitCommand.look
+        beq s1, zero, :WaitCommand.look
         nop
-
-    return 0
 }
 
 

@@ -172,26 +172,15 @@ fnc IopFree(void)
     lw t1, :Card.Step(t0)
     if (t1 != 1)                            // between two rounds
     {
-        if (t1 != 7)                        // or there is no service
-        {
-            return 0
-        }
+        return 0
     }
 
     setreg t0, :Disc                        // it starts again later
     lw t1, :Disc.Step(t0)
-    if (t1 < 3)
+    if (t1 > 1)
     {
-        sw zero, :Disc.Step(t0)
-    }
-
-    if (t1 > 3)
-    {
-        if (t1 != 8)
-        {
-            addiu t1, zero, 3
-            sw t1, :Disc.Step(t0)
-        }
+        addiu t1, zero, 1
+        sw t1, :Disc.Step(t0)
     }
 
     setreg t0, :Work

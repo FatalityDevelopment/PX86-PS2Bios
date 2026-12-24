@@ -40,7 +40,6 @@ define Icon.Used            272             // bytes to read, a multiple of 16
 
 define Card.AskEvery        15              // frames
 define Card.AskIdle         40              // the same while the menu is on the screen
-define Card.GiveUp          300
 
 
 //==============================================================================
@@ -102,54 +101,8 @@ fnc UpdateCards(void) \s0,s1
     //---------------------------------------------------------------- 0: connect
     UpdateCards.connect:
         call OpenRpc()
-        if (v0 == zero)                     // the IOP is still starting: wait a while
-        {
-            lw t0, :Card.Pause(s0)
-            addiu t0, t0, 1
-            sw t0, :Card.Pause(s0)
-            if (t0 != :Card.GiveUp)
-            {
-                return
-            }
-        }
-
-        addiu a0, zero, 7
-        if (v0 > 0)
-        {
-            sw zero, :Card.Pause(s0)
-            call OpenService(:Service.Card, :Rpc.Card, :Card.Modules)
-            addiu a0, zero, 8
-        }
-
-        call NextCardStep(a0)
-        return
-
-    UpdateCards.service:                    // MCSERV starts its service some time later
-        setreg t0, :Rpc.Card
-        lw t0, $0(t0)
-        addiu a0, zero, 1
-        if (t0 != zero)
-        {
-            sw zero, :Card.Pause(s0)
-            call NextCardStep(a0)
-            return
-        }
-
-        lw t0, :Card.Pause(s0)
-        addiu t0, t0, 1
-        sw t0, :Card.Pause(s0)
-        if (t0 == :Card.GiveUp)
-        {
-            call NextCardStep(7)
-            return
-        }
-
-        andi t0, t0, 7
-        if (t0 == zero)
-        {
-            call StartBind(:Service.Card, :Rpc.Card)
-        }
-
+        call OpenService(:Service.Card, :Rpc.Card, :Card.Modules)
+        call NextCardStep(1)
         return
 
 
@@ -326,8 +279,6 @@ fnc UpdateCards(void) \s0,s1
         }
 
         sw t3, :Card.Pause(s0)
-
-    UpdateCards.nothing:
 }
 
 UpdateCards.steps:
@@ -338,8 +289,6 @@ UpdateCards.steps:
     hexcode :UpdateCards.opened
     hexcode :UpdateCards.read
     hexcode :UpdateCards.setTitle
-    hexcode :UpdateCards.nothing            // 7: there is no service
-    hexcode :UpdateCards.service            // 8: comes after 0
 
 Card.Modules:
     hexcode :Text.Sio2man

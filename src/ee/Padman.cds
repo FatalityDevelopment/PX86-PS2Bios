@@ -21,11 +21,7 @@ fnc ReadPadman(void) \s0
     if (t0 == zero)
     {
         call OpenRpc()
-        if (v0 > 0)
-        {
-            call ConnectPadman()
-        }
-
+        call ConnectPadman()
         sw v0, :Var.PadState(s0)
     }
 
@@ -61,16 +57,11 @@ fnc ReadPadman(void) \s0
 
 
 //------------------------------------------------------------------------------
-// Returns 1, or what failed: -5 the service, -9 opening the port
+// Returns 1, or -9 if the port did not open
 //------------------------------------------------------------------------------
 fnc ConnectPadman(void)
 {
     call OpenService(:Service.Padman, :Rpc.Padman, :Padman.Modules)
-    if (v0 == zero)
-    {
-        return -5
-    }
-
     call ClearArgs()                        // port 0, slot 0
     setreg t0, :Rpc.Args
     setreg t1, $80000100                    // open
@@ -78,11 +69,6 @@ fnc ConnectPadman(void)
     setreg t1, :Pad.Frames.Bus
     sw t1, $10(t0)
     call RemoteCall(:Rpc.Padman, 1, 128, 128)
-    if (v0 == zero)
-    {
-        return -9
-    }
-
     setreg t0, :Rpc.Reply
     lw t1, $c(t0)
     if (t1 <= 0)

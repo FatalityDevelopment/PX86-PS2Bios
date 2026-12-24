@@ -161,7 +161,7 @@ fnc InitSound(void)
 
 
 //------------------------------------------------------------------------------
-// Goes on when an answer has come. Without one of the services there is no sound.
+// Goes on when an answer has come. Asks for a service until it is ready.
 //------------------------------------------------------------------------------
 fnc NextSoundStep(void) \s0
 {
@@ -182,7 +182,7 @@ fnc NextSoundStep(void) \s0
 
     NextSoundStep.memory:
         lw t0, :Sound.Loadfile(s0)
-        beq t0, zero, :NextSoundStep.none
+        beq t0, zero, :NextSoundStep.again
         nop
 
         call SendSound(:Cmd.Bind, :Sound.Memory, :Service.Memory)
@@ -190,7 +190,7 @@ fnc NextSoundStep(void) \s0
 
     NextSoundStep.allocate:
         lw t0, :Sound.Memory(s0)
-        beq t0, zero, :NextSoundStep.none
+        beq t0, zero, :NextSoundStep.again
         nop
 
         setreg t0, :Assets.Sounds
@@ -250,7 +250,7 @@ fnc NextSoundStep(void) \s0
 
     NextSoundStep.samples:
         lw t0, :Sound.Chip(s0)
-        beq t0, zero, :NextSoundStep.none
+        beq t0, zero, :NextSoundStep.again
         nop
 
         lw t0, :Sound.Copy(s0)
@@ -270,7 +270,13 @@ fnc NextSoundStep(void) \s0
         call PlaySound(:Sound.Boot)
         return
 
-    NextSoundStep.none:
+    NextSoundStep.again:                    // not ready: the step before this one asks again
+        lw t0, :Sound.Step(s0)
+        addiu t0, t0, -2
+        sw t0, :Sound.Step(s0)
+        return
+
+    NextSoundStep.none:                     // no memory on the IOP, or the module did not start
         addiu t0, zero, :Sound.Off
         sw t0, :Sound.Step(s0)
 }

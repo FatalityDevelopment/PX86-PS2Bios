@@ -52,15 +52,7 @@ fnc FindHost(void) \s0
     setreg s0, :Work
     addiu t0, zero, 2
     sw t0, :Work.Host(s0)
-    call StartBind(:Service.Files, :Rpc.Host)
-    call WaitIop()
-    setreg t0, :Rpc.Host
-    lw t0, $0(t0)
-    if (t0 == zero)
-    {
-        return
-    }
-
+    call WaitService(:Service.Files, :Rpc.Host)
     call HostStat(:Text.NoPath)
     if (v0 < 0)
     {

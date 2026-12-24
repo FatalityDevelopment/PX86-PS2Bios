@@ -24,8 +24,9 @@ nop
 
 address $00000400
 
-KernelStart:
+KernelStart:                                // a0 = restart command, or 0 after power on
     setreg sp, 40960                        // $a000
+    s0 = a0
     addiu t0, zero, $5000
     setreg t1, 40960
 
@@ -47,6 +48,23 @@ KernelStart:
     sw t1, $15f0(t0)
     addiu t1, zero, 1
     sw t1, $1578(t0)
+
+    addiu t1, zero, 7
+
+    KernelStart.channels:                   // what the modules before a restart left running
+        sw zero, $1088(t0)
+        sw zero, $1508(t0)
+        addiu t1, t1, -1
+        bne t1, zero, :KernelStart.channels
+        addiu t0, t0, $10
+
+    lui t0, $bf80
+    sw zero, $1104(t0)                      // timers
+    sw zero, $1114(t0)
+    sw zero, $1124(t0)
+    sw zero, $1484(t0)
+    sw zero, $1494(t0)
+    sw zero, $14a4(t0)
     addiu t2, zero, $401                    // interrupts on in the processor, held by $1078
     mtc0 t2, status
     addiu t0, zero, 1
@@ -56,8 +74,37 @@ KernelStart:
     call InitMemory()
     call InitLibraries()
     call InitVblank()
-    call InitNvm()
-    call LoadModules()
+    if (s0 == zero)
+    {
+        call InitNvm()
+        call DiscService()                  // does not come back: it ends in a restart
+    }
+
+    addiu t0, zero, :V.Command
+    addiu t1, t0, 79
+
+    KernelStart.command:
+        lbu t2, $0(s0)
+        addiu s0, s0, 1
+        sb t2, $0(t0)
+        beq t2, zero, :KernelStart.commanded
+        addiu t0, t0, 1
+
+        bne t0, t1, :KernelStart.command
+        nop
+
+    KernelStart.commanded:
+        call Print(:Text.Restart)
+        call Print(:V.Command)
+        call Print(:Text.Newline)
+        addiu t0, zero, :V.Command
+        lw t0, $4(t0)
+        if (t0 == $5349443a)                // "rom0:DISC": back to the service
+        {
+            call DiscService()
+        }
+
+    call BootModules()
     call RunCallbacks()
 
     setreg t0, $bd000030                    // tell the EE that the IOP is up
@@ -72,6 +119,7 @@ Idle:
     nop
 
 string Text.Banner "PX86 IOP kernel\n"
+string Text.Restart "IOP kernel: "
 
 
 //==============================================================================
@@ -224,7 +272,13 @@ string Text.Newline "\n"
         sw t0, :V.Nest(zero)
         lw t0, $8(s0)                       // v0 = $20: switch threads
         addiu t1, zero, $20
-        beq t0, t1, :Exception.switch
+        bne t0, t1, :Exception.leave
+        lw t0, $18(s0)                      // a2 = interrupt state for when this thread goes on
+
+        sw t0, $90(s0)
+        lw t0, $10(s0)                      // a0 = the wait's result, or where the thread
+        sw t0, $8(s0)                       // manager stores what the thread waits for
+        beq zero, zero, :Exception.switch
         lw t0, :V.NewContext(zero)
 
     Exception.leave:                        // s0 = context to continue

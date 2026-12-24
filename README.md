@@ -9,10 +9,10 @@ It needs `CD3_Compile.exe` from the CodeDesigner3.2a repository next to this one
 ## Boot sequence
 
 1. Both processors start at `$bfc00000`. `Reset.cds` reads the processor ID and jumps through `StartTable`.
-2. EE: copies the EE kernel to `$80000000`. IOP: copies the IOP kernel to `$00000000`.
-3. The IOP kernel fills in the console ID and settings if the NVM has none, starts the ROM modules listed in `src/reset/IopConf.txt` (none yet) and tells the EE it is up.
+2. EE: prints the title on its stdio port and copies the EE kernel to `$80000000`. IOP: copies the IOP kernel to `$00000000`.
+3. The IOP kernel fills in the console ID and settings if the NVM has none, tells the EE it is up and waits in its disc service.
 4. The EE kernel loads `OpSystem.elf` from ROM and starts it with the ExecPS2 system call.
-5. `OpSystem.cds` is a stub: an endless loop.
+5. OpSystem reads `SYSTEM.CNF` and loads the program that `BOOT2` names, restarts the IOP with modules, and runs the program with ExecPS2. Without a disc it says so and halts.
 
 ROM file names have at most 9 characters, so `OpSystem.elf` is stored as `OPSYSTEM`.
 
@@ -23,10 +23,21 @@ ROM file names have at most 9 characters, so `OpSystem.elf` is stored as `OPSYST
 | `src/iop` | IOP kernel: sysmem, loadcore, intrman, dmacman, heaplib, vblank, secrman, excepman; NVM setup |
 | `src/opsystem` | the program that runs after boot |
 
+## Starting discs
+
+- The EE cannot reach the drive, so OpSystem asks the IOP kernel to find and read files (`DiscService` in `src/iop/Disc.cds`).
+  Requests and answers travel over the SIF's DMA channels.
+- Games expect the IOP libraries for threads, files, SIF and CD/DVD to be running already. This ROM has none of its own
+  yet, so it loads them from the first update image (`IOPRP*.IMG` or `DNAS*.IMG`) on the disc, at run time. The ROM file holds no Sony modules.
+- `src/reset/IopConf.txt` gives the modules and their order. Each comes from the image, or else from ROM if it is there.
+- When a game restarts the IOP (`rom0:UDNL cdrom0:\...\IOPRP300.IMG;1`), the IOP kernel starts again with that image.
+- `LoadExecPS2()` of a program on the disc goes through OpSystem too; the program gets its path and arguments.
+  `Exit()` starts the disc again.
+
 ## Console ID and settings
 
 `src/iop/Nvm.cds` holds the iLink ID (`12-34-56-78-9a-bc-de-f0`) and the settings (USA, English, US Central time,
-12 hour clock, 4:3). At every IOP start it asks the disc controller for the stored values with S-commands `$12`, `$41`
+12 hour clock, 4:3). After power on it asks the disc controller for the stored values with S-commands `$12`, `$41`
 and `$36`, and writes only what is blank, with `$13`, `$40`/`$42`/`$43` and `$3e`. It then reads the ID back and says on
 the serial port if the controller did not store it. Everybody who uses this ROM unchanged has the same ID.
 The video standard is not a setting: the EE kernel starts in NTSC, and the `A` in ROMVER marks the console as American.

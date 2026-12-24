@@ -1,1 +1,15 @@
-# IOP modules to load from ROM at start, one name a line
+# IOP modules in the order they start, one name a line. Each comes from the disc's update image, or else from this ROM.
+TIMEMANI
+SYSCLIB
+THREADMAN
+IOMAN
+MODLOAD
+ROMDRV
+STDIO
+SIFMAN
+SIFCMD
+LOADFILE
+CDVDMAN
+CDVDFSV
+FILEIO
+EESYNC

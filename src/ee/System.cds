@@ -127,10 +127,28 @@ fnc ResetEE(EE a0)                                      // parts
 // Address map: memory and registers appear at their physical address, memory
 // again at $20000000 (uncached) and $30000000 (uncached accelerated), and the
 // scratchpad at $70000000. Rows: mask, high, low even, low odd.
+// Games write entries 1 to 12, then 13 to 30, with their own values while they run
+// from memory, so memory has to be entry 30. Entries from 31 on are for programs.
 //------------------------------------------------------------------------------
 fnc InitTlb(void)
 {
     mtc0 zero, wired
+    daddu t1, zero, zero
+
+    InitTlb.unused:                         // invalid, each with a page number of its own
+        mtc0 t1, index
+        mtc0 zero, pagemask
+        sll t2, t1, 13
+        lui t3, $e000
+        addu t2, t2, t3
+        mtc0 t2, entryhi
+        mtc0 zero, entrylo0
+        mtc0 zero, entrylo1
+        tlbwi
+        sltiu t2, t1, 47
+        bne t2, zero, :InitTlb.unused
+        addiu t1, t1, 1
+
     setreg t0, :TlbRows
     daddu t1, zero, zero
 
@@ -147,28 +165,21 @@ fnc InitTlb(void)
         mtc0 a3, entrylo1
 
         tlbwi
-        addiu t1, t1, 1
-        sltiu t2, t1, 8
-        bne t2, zero, :InitTlb.row
         addiu t0, t0, $10
+        addiu t2, zero, 24
+        beq t1, t2, :InitTlb.end
+        addiu t1, t1, -1                    // entry 0, then 30 down to 24
 
-    mtc0 t1, wired
+        bgez t1, :InitTlb.row
+        nop
 
-    InitTlb.unused:                         // the rest: invalid, each with a page number of its own
-        mtc0 t1, index
-        mtc0 zero, pagemask
-        sll t2, t1, 13
-        lui t3, $e000
-        addu t2, t2, t3
-        mtc0 t2, entryhi
-        mtc0 zero, entrylo0
-        mtc0 zero, entrylo1
-        tlbwi
-        sltiu t2, t1, 47
-        bne t2, zero, :InitTlb.unused
-        addiu t1, t1, 1
+        beq zero, zero, :InitTlb.row
+        addiu t1, zero, 30
 
-    return 8
+    InitTlb.end:
+        addiu v0, zero, 31
+        mtc0 v0, wired
+        return v0
 }
 
 TlbRows:
@@ -245,7 +256,7 @@ fnc PutTlbEntry(EE a0, EE a1, EE a2, EE a3)             // mask, high, low0, low
     daddu t7, a2, zero
     daddu t6, a3, zero
 
-    addiu t1, zero, 8
+    addiu t1, zero, 31
 
     PutTlbEntry.scan:
         mtc0 t1, index

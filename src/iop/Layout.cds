@@ -36,6 +36,9 @@ define V.Vblank             $5400
 define V.BootData           $5500
 define V.File               $5600
 define V.Name               $5640
+define V.Disc               $5650           // work memory of Disc.cds
+define V.SectorSize         $5654
+define V.Command            $5680           // restart command, 80 bytes
 define V.HighHalves         $5700           // up to 64, while a module is relocated
 
 

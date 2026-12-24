@@ -238,11 +238,33 @@ fnc LinkTable(EE a0, EE a1)
 
 
 //------------------------------------------------------------------------------
-// The reverse, for a module that leaves memory
+// The reverse, for a module that leaves memory. Libraries it registered and did not
+// take back go too.
 //------------------------------------------------------------------------------
 fnc UnlinkLibraries(EE a0, EE a1) \s0
 {
     addu a1, a0, a1
+    addiu t0, zero, :V.Core
+
+    UnlinkLibraries.own:
+        lw t1, $0(t0)
+        beq t1, zero, :UnlinkLibraries.imports
+        sltu t2, t1, a0
+
+        bne t2, zero, :UnlinkLibraries.next
+        sltu t2, t1, a1
+
+        beq t2, zero, :UnlinkLibraries.next
+        lw t2, $0(t1)
+
+        beq zero, zero, :UnlinkLibraries.own
+        sw t2, $0(t0)
+
+    UnlinkLibraries.next:
+        beq zero, zero, :UnlinkLibraries.own
+        addu t0, t1, zero
+
+    UnlinkLibraries.imports:
     call UnlinkList(a0, a1, :V.Pending)
     lw s0, :V.Core(zero)
     while (s0 <> zero)
@@ -765,10 +787,12 @@ fnc LoadModule(EE a0) \s0,s1,s2
 //==============================================================================
 
 //------------------------------------------------------------------------------
-// Loads the ROM files named in IOPCONF, one a line; # starts a comment line
+// Loads the modules named in the ROM file IOPCONF, one a line; # starts a comment
+// line. A module comes from the image if it is there, else from ROM.
 //------------------------------------------------------------------------------
-fnc LoadModules(void) \s0,s1,s2
+fnc LoadModules(EE a0) \s0,s1,s2,s3                     // image or 0
 {
+    s3 = a0
     call FindRomFile(:Text.Conf)
     if (v0 == zero)
     {
@@ -815,7 +839,23 @@ fnc LoadModules(void) \s0,s1,s2
                 goto :LoadModules.more
             }
 
-            call FindRomFile(:V.Name)
+            addu v0, zero, zero
+            if (s3 <> zero)
+            {
+                call FindFile(:V.Name, s3, s3)
+            }
+
+            if (v0 == zero)
+            {
+                call FindRomFile(:V.Name)
+            }
+
+            or t0, v0, s3
+            if (t0 == zero)                 // no image: ROM modules are all optional
+            {
+                goto :LoadModules.more
+            }
+
             s2 = -1
             if (v0 <> zero)
             {
@@ -846,12 +886,21 @@ string Text.NoModule "IOP kernel: cannot load "
 
 
 //------------------------------------------------------------------------------
-// Address of a file in the ROM directory, or 0; its size in v1
+// Address of a file in the ROM, or 0; its size in v1
 //------------------------------------------------------------------------------
 fnc FindRomFile(EE a0)
 {
-    setreg t0, $bfc00800
-    setreg t1, $bfc00000
+    setreg a1, $bfc00800
+    setreg a2, $bfc00000
+    call FindFile(a0, a1, a2)
+}
+
+
+//------------------------------------------------------------------------------
+fnc FindFile(EE a0, EE a1, EE a2)                       // name, directory, first file
+{
+    addu t0, a1, zero
+    addu t1, a2, zero
     while (1)
     {
         lbu t2, $0(t0)
@@ -864,23 +913,23 @@ fnc FindRomFile(EE a0)
         addu t3, zero, zero
         addu t4, a0, zero
 
-        FindRomFile.compare:
+        FindFile.compare:
             lbu t4, $0(t4)
             addu t5, t0, t3
             lbu t5, $0(t5)
-            bne t4, t5, :FindRomFile.next
+            bne t4, t5, :FindFile.next
             addiu t3, t3, 1
 
-            beq t4, zero, :FindRomFile.found
+            beq t4, zero, :FindFile.found
             slti t4, t3, 10
 
-            bne t4, zero, :FindRomFile.compare
+            bne t4, zero, :FindFile.compare
             addu t4, a0, t3
 
-        FindRomFile.found:
+        FindFile.found:
             return t1
 
-        FindRomFile.next:
+        FindFile.next:
             addiu t2, v1, 15
             srl t2, t2, 4
             sll t2, t2, 4

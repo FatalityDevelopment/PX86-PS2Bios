@@ -41,6 +41,17 @@ EeStart:
     mtc0 t0, status
     mtc0 zero, cause
     mtc0 zero, compare
+    setreg t0, :Text.Title
+    setreg t1, $b000f180                    // EE stdio port
+    lbu t2, $0(t0)
+
+    EeStart.title:
+        sb t2, $0(t1)
+        addiu t0, t0, 1
+        lbu t2, $0(t0)
+        bne t2, zero, :EeStart.title
+        nop
+
     setreg t0, :EeKernel
     setreg t1, :EeKernel.end
     setreg t2, $a0000000
@@ -64,11 +75,11 @@ EeStart:
 IopStart:
     mtc0 zero, status
     mtc0 zero, cause
-    addiu a0, zero, 0                       // power on: no reboot command
+    addiu a0, zero, 0                       // power on: no restart command
 
 
 //------------------------------------------------------------------------------
-IopRestart:                                 // a0 = reboot command or 0, preserved for the kernel
+IopRestart:                                 // a0 = restart command or 0, kept for the kernel
     setreg t0, :IopKernel
     setreg t1, :IopKernel.end
     setreg t2, $a0000000
@@ -114,6 +125,23 @@ nop
 address $bfc00400
 
 beq zero, zero, :RomFault
+nop
+
+
+//==============================================================================
+// Title, printed by the EE before it loads its kernel
+//==============================================================================
+
+string Text.Title "###################\n## PX86 PS2 Bios ##\n###################\n"
+
+
+//==============================================================================
+// Fixed entry for the IOP kernel
+//==============================================================================
+
+address $bfc007f0
+
+beq zero, zero, :IopRestart                 // a0 = restart command
 nop
 
 

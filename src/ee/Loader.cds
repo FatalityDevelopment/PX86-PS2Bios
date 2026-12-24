@@ -279,7 +279,7 @@ fnc StoreArgs(EE a0, EE a1)                             // argc, argv
 
 //------------------------------------------------------------------------------
 // LoadExecPS2(path, argc, argv) and Exit: run a program from ROM. Any other path
-// starts OpSystem with that path as argv[0]; launching discs will be its job.
+// starts OpSystem, which loads discs, with that path in front of the arguments.
 //------------------------------------------------------------------------------
 fnc LoadExecPS2(EE a0, EE a1, EE a2) \s0,s1,s2          // path, argc, argv
 {
@@ -299,12 +299,30 @@ fnc LoadExecPS2(EE a0, EE a1, EE a2) \s0,s1,s2          // path, argc, argv
         }
     }
 
-    call LoadRomElf(:Text.OpSystem)
-    lui t0, $8001
-    sw s0, $0f0(t0)                         // a one entry argv
-    addiu a3, t0, $0f0
-    daddu a0, v0, zero
-    call ExecPS2(a0, 0, 1, a3)
+    setreg t0, $8001c400                    // argv: the path, then the arguments
+    sw s0, $0(t0)
+    daddu t1, zero, zero
+
+    LoadExecPS2.argument:
+        slt t2, t1, s1
+        beq t2, zero, :LoadExecPS2.start
+        slti t2, t1, 15
+
+        beq t2, zero, :LoadExecPS2.start
+        addiu t0, t0, 4
+
+        lw t2, $0(s2)
+        addiu s2, s2, 4
+        addiu t1, t1, 1
+        beq zero, zero, :LoadExecPS2.argument
+        sw t2, $0(t0)
+
+    LoadExecPS2.start:
+        addiu s1, t1, 1
+        call LoadRomElf(:Text.OpSystem)
+        daddu a0, v0, zero
+        setreg a3, $8001c400
+        call ExecPS2(a0, 0, s1, a3)
 }
 
 

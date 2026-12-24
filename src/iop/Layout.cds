@@ -1,4 +1,4 @@
-/*
+/*******************************************************************************
  IOP kernel - memory layout and structures
 
  $0000  exception vectors, code and constants (IopKernel.bin, under $5000)
@@ -7,105 +7,67 @@
  $8000  interrupt stack, down from $9000
  $9000  boot stack, down from $a000
  $a000  free memory
-*/
-address $5000
-V.Nest:
-address $5004
-V.NewContext:
-address $5008
-V.Preempt:
-address $500c
-V.MemFirst:
-address $5010
-V.MemSpare:
-address $5014
-V.Booting:
-address $5018
-V.CallbackCount:
-address $501c
-V.VblankEvent:
-address $5020
-V.Core:                          // the structure GetLoadcoreInternalData returns
-address $5028
-V.Pending:                       // import tables whose library is not there yet
-address $5030
-V.ModuleList:
-address $5034
-V.ModuleCount:
-address $5038
-V.ModuleIndex:
-address $5080
-V.BootModes:
-address $50c0
-V.BootModeNext:
-address $50c4
-V.McCommand:
-address $50c8
-V.McDevice:
-address $5100
-V.Callbacks:
-address $5200
-V.Irq:
-address $5400
-V.Vblank:
-address $5500
-V.BootData:
-address $5600
-V.File:
-address $5640
-V.Name:
+ ******************************************************************************/
 
-address $5700
-V.HighHalves:                    // up to 64, while a module is relocated
+define V.Nest               $5000
+define V.NewContext         $5004
+define V.Preempt            $5008
+define V.MemFirst           $500c
+define V.MemSpare           $5010
+define V.Booting            $5014
+define V.CallbackCount      $5018
+define V.VblankEvent        $501c
+define V.Core               $5020           // the structure GetLoadcoreInternalData returns
+define V.Pending            $5028           // import tables whose library is not there yet
+define V.ModuleList         $5030
+define V.ModuleCount        $5034
+define V.ModuleIndex        $5038
+define V.BootModes          $5080
+define V.BootModeNext       $50c0
+define V.McCommand          $50c4
+define V.McDevice           $50c8
+define V.Callbacks          $5100
+define V.Irq                $5200
+define V.Vblank             $5400
+define V.BootData           $5500
+define V.File               $5600
+define V.Name               $5640
+define V.HighHalves         $5700           // up to 64, while a module is relocated
 
+
+//------------------------------------------------------------------------------
 // Memory block
-address $0
-Mem.Next:
-address $4
-Mem.Address:
-address $8
-Mem.Size:
-address $c
-Mem.Used:
+//------------------------------------------------------------------------------
+define Mem.Next             $0
+define Mem.Address          $4
+define Mem.Size             $8
+define Mem.Used             $c
 
+
+//------------------------------------------------------------------------------
 // Loaded module, $30 bytes in front of its code
-address $00
-Mod.Next:
-address $04
-Mod.Name:
-address $08
-Mod.Version:
-address $0c
-Mod.Id:
-address $10
-Mod.Entry:
-address $14
-Mod.Gp:
-address $18
-Mod.Text:
-address $1c
-Mod.TextSize:
-address $20
-Mod.DataSize:
-address $24
-Mod.BssSize:
+//------------------------------------------------------------------------------
+define Mod.Next             $00
+define Mod.Name             $04
+define Mod.Version          $08
+define Mod.Id               $0c
+define Mod.Entry            $10
+define Mod.Gp               $14
+define Mod.Text             $18
+define Mod.TextSize         $1c
+define Mod.DataSize         $20
+define Mod.BssSize          $24
 
+
+//------------------------------------------------------------------------------
 // Executable description (ProbeExecutableObject)
-address $00
-File.Type:
-address $04
-File.Entry:
-address $08
-File.Gp:
-address $0c
-File.Text:
-address $10
-File.TextSize:
-address $14
-File.DataSize:
-address $18
-File.BssSize:
-address $1c
-File.MemSize:
-address $20
-File.Id:
+//------------------------------------------------------------------------------
+define File.Type            $00
+define File.Entry           $04
+define File.Gp              $08
+define File.Text            $0c
+define File.TextSize        $10
+define File.DataSize        $14
+define File.BssSize         $18
+define File.MemSize         $1c
+define File.Id              $20

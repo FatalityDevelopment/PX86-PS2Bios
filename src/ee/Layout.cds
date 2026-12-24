@@ -1,4 +1,4 @@
-/*
+/*******************************************************************************
  EE kernel - memory layout and structures
 
  $80000000  vectors, code and constants (EeKernel.bin, under 64 KB)
@@ -11,156 +11,100 @@
  $80060000  system call stack, down from $80070000
  $80074000  free: programs install their own kernel extensions here
  Structure fields are labels, used as :Field(register).
-*/
+ ******************************************************************************/
 
+
+//------------------------------------------------------------------------------
 // Saved registers (Ctx) and thread. Register n is at n * 16.
-address $200
-Ctx.Hi:
-address $210
-Ctx.Lo:
-address $220
-Ctx.Fpr:
-address $2a0
-Ctx.Fcr31:
-address $2a4
-Ctx.Acc:
-address $2a8
-Ctx.Sa:
-address $2ac
-Ctx.Epc:
-address $2b0
-Ctx.Status:
-address $2b4
-Th.State:
-address $2b8
-Th.Next:
-address $2bc
-Th.Prev:
-address $2c0
-Th.Func:
-address $2c4
-Th.Stack:
-address $2c8
-Th.StackSize:
-address $2cc
-Th.Gp:
-address $2d0
-Th.InitPriority:
-address $2d4
-Th.Priority:
-address $2d8
-Th.WaitType:
-address $2dc
-Th.WaitId:
-address $2e0
-Th.Wakeups:
-address $2e4
-Th.Attr:
-address $2e8
-Th.Option:
-address $2ec
-Th.Id:
+//------------------------------------------------------------------------------
+define Ctx.Hi               $200
+define Ctx.Lo               $210
+define Ctx.Fpr              $220
+define Ctx.Fcr31            $2a0
+define Ctx.Acc              $2a4
+define Ctx.Sa               $2a8
+define Ctx.Epc              $2ac
+define Ctx.Status           $2b0
+define Th.State             $2b4
+define Th.Next              $2b8
+define Th.Prev              $2bc
+define Th.Func              $2c0
+define Th.Stack             $2c4
+define Th.StackSize         $2c8
+define Th.Gp                $2cc
+define Th.InitPriority      $2d0
+define Th.Priority          $2d4
+define Th.WaitType          $2d8
+define Th.WaitId            $2dc
+define Th.Wakeups           $2e0
+define Th.Attr              $2e4
+define Th.Option            $2e8
+define Th.Id                $2ec
 
+
+//------------------------------------------------------------------------------
 // Semaphore. The first six words are what ReferSemaStatus returns.
-address $00
-Sema.Count:
-address $04
-Sema.Max:
-address $08
-Sema.Init:
-address $0c
-Sema.Waiting:
-address $10
-Sema.Attr:
-address $14
-Sema.Option:
-address $18
-Sema.Queue:
-address $20
-Sema.Used:
+//------------------------------------------------------------------------------
+define Sema.Count           $00
+define Sema.Max             $04
+define Sema.Init            $08
+define Sema.Waiting         $0c
+define Sema.Attr            $10
+define Sema.Option          $14
+define Sema.Queue           $18
+define Sema.Used            $20
 
+
+//------------------------------------------------------------------------------
 // Interrupt handler
-address $00
-Hnd.Next:
-address $04
-Hnd.Func:
-address $08
-Hnd.Arg:
-address $0c
-Hnd.Gp:
-address $10
-Hnd.Enabled:
-address $14
-Hnd.Used:
+//------------------------------------------------------------------------------
+define Hnd.Next             $00
+define Hnd.Func             $04
+define Hnd.Arg              $08
+define Hnd.Gp               $0c
+define Hnd.Enabled          $10
+define Hnd.Used             $14
 
+
+//------------------------------------------------------------------------------
 // Alarm
-address $00
-Alarm.Used:
-address $04
-Alarm.Func:
-address $08
-Alarm.Arg:
-address $0c
-Alarm.Gp:
-address $10
-Alarm.Start:
-address $14
-Alarm.Time:
+//------------------------------------------------------------------------------
+define Alarm.Used           $00
+define Alarm.Func           $04
+define Alarm.Arg            $08
+define Alarm.Gp             $0c
+define Alarm.Start          $10
+define Alarm.Time           $14
 
+
+//------------------------------------------------------------------------------
 // Kernel variables, offsets from $80010000
-address $000
-K.Current:
-address $004
-K.Nest:
-address $008
-K.Resched:
-address $00c
-K.RootFunc:
-address $010
-K.HeapEnd:
-address $014
-K.StackBase:
-address $018
-K.VsyncFlag:
-address $01c
-K.VsyncCsr:
-address $020
-K.GsImr:
-address $028
-K.OsdConfig:
-address $02c
-K.TimerHandler:
-address $030
-K.OsdConfig2:
-address $0c0
-K.Ready:
-address $100
-K.Queues:
-address $600
-K.IntcHeads:
-address $640
-K.DmacHeads:
-address $680
-K.SifRegs:
-address $700
-K.ExceptionHandlers:
-address $740
-K.SifHead:
-address $744
-K.SifTail:
-address $748
-K.SifSeq:
-address $74c
-K.SifDone:
-address $750
-K.SifEntry:
-address $780
-K.SifRequests:
-address $900
-K.Args:
-address $1000
-K.Syscalls:
-address $1400
-K.Handlers:
-address $2800
-K.Alarms:
+//------------------------------------------------------------------------------
+define K.Current            $000
+define K.Nest               $004
+define K.Resched            $008
+define K.RootFunc           $00c
+define K.HeapEnd            $010
+define K.StackBase          $014
+define K.VsyncFlag          $018
+define K.VsyncCsr           $01c
+define K.GsImr              $020
+define K.OsdConfig          $028
+define K.TimerHandler       $02c
+define K.OsdConfig2         $030
+define K.Ready              $0c0
+define K.Queues             $100
+define K.IntcHeads          $600
+define K.DmacHeads          $640
+define K.SifRegs            $680
+define K.ExceptionHandlers  $700
+define K.SifHead            $740
+define K.SifTail            $744
+define K.SifSeq             $748
+define K.SifDone            $74c
+define K.SifEntry           $750
+define K.SifRequests        $780
+define K.Args               $900
+define K.Syscalls           $1000
+define K.Handlers           $1400
+define K.Alarms             $2800

@@ -26,3 +26,11 @@ ROM file names have at most 9 characters, so `OpSystem.elf` is stored as `OPSYST
 ## Original work
 
 No console BIOS was read, disassembled or copied. The code is our own.
+
+## Source style
+
+- `//====` boxes divide a file into sections; a `//----` line starts each function, with its description.
+- Code is indented 4 spaces under its label or brace, and sub-labels (`Name.part:`) once more. A loop's indent ends after its branch.
+- A blank line follows each branch and its delay slot. Delay slots hold useful instructions; a `nop` only stays where nothing fits.
+- PX86 has no cache and no load delays, so there is no `sync`, cache or load delay code.
+- Structure fields and kernel variables are `define` tables in `Layout.cds`.

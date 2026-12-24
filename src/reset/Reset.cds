@@ -1,120 +1,174 @@
-/*
+/*******************************************************************************
  PX86 PS2 BIOS - reset vector and ROM contents
 
  Both processors start at $bfc00000. The processor ID picks a row of StartTable,
  so a firmware update can move either kernel without touching this code.
-*/
+ ******************************************************************************/
+
+
+//==============================================================================
+// Reset vector
+//==============================================================================
+
 address $bfc00000
 
 Reset:
-mfc0 t0, prid
-nop
-srl t0, t0, 8
-andi t0, t0, $ff
-addiu t1, zero, $2e              // $2e = R5900 (EE); anything else is the IOP
-setreg t2, :StartTable
-beq t0, t1, :Reset.jump
-nop
-addiu t2, t2, 4                  // second row: IOP
-Reset.jump:
-lw t9, $0(t2)
-jr t9
-nop
+    mfc0 t0, prid
+    srl t0, t0, 8
+    andi t0, t0, $ff
+    addiu t1, zero, $2e                     // $2e = R5900 (EE); anything else is the IOP
+    setreg t2, :StartTable
+    beq t0, t1, :Reset.jump
+    lw t9, $0(t2)                           // first row: EE
+
+    lw t9, $4(t2)                           // second row: IOP
+
+    Reset.jump:
+        jr t9
+        nop
 
 StartTable:
-hexcode :EeStart
-hexcode :IopStart
+    hexcode :EeStart
+    hexcode :IopStart
 
-/* ---- EE: copy the kernel to the bottom of memory and enter it ---- */
+
+//==============================================================================
+// Kernel start
+//==============================================================================
+
 EeStart:
-setreg t0, $70400000             // coprocessors on, ROM exception vectors, interrupts off
-mtc0 t0, status
-sync.p
-mtc0 zero, cause
-mtc0 zero, compare
-setreg t0, :EeKernel
-setreg t1, :EeKernel.end
-setreg t2, $a0000000
-EeStart.copy:
-lw t3, $0(t0)
-lw t4, $4(t0)
-addiu t0, t0, 8
-sw t3, $0(t2)
-sw t4, $4(t2)
-sltu t5, t0, t1
-bne t5, zero, :EeStart.copy
-addiu t2, t2, 8
-setreg t9, $80000400             // EE kernel entry
-jr t9
-nop
+    setreg t0, $70400000                    // coprocessors on, ROM exception vectors, interrupts off
+    mtc0 t0, status
+    mtc0 zero, cause
+    mtc0 zero, compare
+    setreg t0, :EeKernel
+    setreg t1, :EeKernel.end
+    setreg t2, $a0000000
 
-/* ---- IOP: the same, without a kernel command line ---- */
+    EeStart.copy:
+        lw t3, $0(t0)
+        lw t4, $4(t0)
+        addiu t0, t0, 8
+        sw t3, $0(t2)
+        sw t4, $4(t2)
+        sltu t5, t0, t1
+        bne t5, zero, :EeStart.copy
+        addiu t2, t2, 8
+
+    setreg t9, $80000400                    // EE kernel entry
+    jr t9
+    nop
+
+
+//------------------------------------------------------------------------------
 IopStart:
-mtc0 zero, status
-mtc0 zero, cause
-setreg a0, 0                     // power on: no reboot command
-IopRestart:                      // a0 = reboot command or 0, preserved for the kernel
-setreg t0, :IopKernel
-setreg t1, :IopKernel.end
-setreg t2, $a0000000
-IopStart.copy:
-lw t3, $0(t0)
-addiu t0, t0, 4
-sw t3, $0(t2)
-bne t0, t1, :IopStart.copy
-addiu t2, t2, 4
-setreg t9, $00000400             // IOP kernel entry
-jr t9
-nop
+    mtc0 zero, status
+    mtc0 zero, cause
+    addiu a0, zero, 0                       // power on: no reboot command
 
-/* An exception before a kernel is running has nowhere to go: stop there. */
+
+//------------------------------------------------------------------------------
+IopRestart:                                 // a0 = reboot command or 0, preserved for the kernel
+    setreg t0, :IopKernel
+    setreg t1, :IopKernel.end
+    setreg t2, $a0000000
+
+    IopStart.copy:
+        lw t3, $0(t0)
+        addiu t0, t0, 4
+        sw t3, $0(t2)
+        bne t0, t1, :IopStart.copy
+        addiu t2, t2, 4
+
+    addiu t9, zero, $0400                   // IOP kernel entry
+    jr t9
+    nop
+
+
+//==============================================================================
+// Early exceptions
+//==============================================================================
+
+//------------------------------------------------------------------------------
+// An exception before a kernel is running has nowhere to go: stop there.
+//------------------------------------------------------------------------------
 address $bfc00180
+
 RomFault:
-beq zero, zero, :RomFault
-nop
+    beq zero, zero, :RomFault
+    nop
+
+
 address $bfc00200
-beq zero, zero, :RomFault
-nop
-address $bfc00380
-beq zero, zero, :RomFault
-nop
-address $bfc00400
+
 beq zero, zero, :RomFault
 nop
 
-/*
- ROM directory: 16 bytes a file (name[10], zero, size), then the files in the
- same order, each on a 16 byte boundary. There is room for 63 files. Names have at most 9 characters.
-*/
+
+address $bfc00380
+
+beq zero, zero, :RomFault
+nop
+
+
+address $bfc00400
+
+beq zero, zero, :RomFault
+nop
+
+
+//==============================================================================
+// ROM directory
+//==============================================================================
+
+//------------------------------------------------------------------------------
+// ROM directory: 16 bytes a file (name[10], zero, size), then the files in the
+// same order, each on a 16 byte boundary. There is room for 63 files. Names have at most 9 characters.
+//------------------------------------------------------------------------------
 address $bfc00800
+
 RomDirectory:
-print "RESET"
-hexcode 0
-hexcode $00000800
-print "ROMDIR"
-hexcode 0
-hexcode $00000400
-print "ROMVER"
-hexcode 0
-hexcode $00000010
-print "EEKERNEL"
-hexcode :EeKernel.size
-print "IOPKERNEL"
-hexcode :IopKernel.size
-print "IOPCONF"
-hexcode 0
-hexcode :IopConf.size
-print "OPSYSTEM"
-hexcode :OpSystem.size
-hexcode 0
-hexcode 0
-hexcode 0
-hexcode 0
+    print "RESET"
+    hexcode 0
+    hexcode $00000800
+
+    print "ROMDIR"
+    hexcode 0
+    hexcode $00000400
+
+    print "ROMVER"
+    hexcode 0
+    hexcode $00000010
+
+    print "EEKERNEL"
+    hexcode :EeKernel.size
+
+    print "IOPKERNEL"
+    hexcode :IopKernel.size
+
+    print "IOPCONF"
+    hexcode 0
+    hexcode :IopConf.size
+
+    print "OPSYSTEM"
+    hexcode :OpSystem.size
+    hexcode 0
+    hexcode 0
+    hexcode 0
+    hexcode 0
+
+
+//==============================================================================
+// ROM contents
+//==============================================================================
 
 address $bfc00c00
+
 print "0100AC20261223\n"
 
+
 address $bfc00c10
+
 resource %next EeKernel "build/EeKernel.bin"
 resource %next IopKernel "build/IopKernel.bin"
 resource %next IopConf "src/reset/IopConf.txt"

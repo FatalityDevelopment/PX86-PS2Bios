@@ -27,26 +27,30 @@ fnc InitVideo(void)
     ori t1, t1, 1
     sw t1, $0(t0)
 
-    setreg t0, :VideoRegisters
-    setreg t1, :VideoRegisters.end
-    setreg t2, :Gs
-
-    InitVideo.register:
-        lw t3, $0(t0)
-        lwu t4, $4(t0)
-        lwu t5, $8(t0)
-        addiu t0, t0, $c
-        addu t3, t3, t2
-        dsll32 t5, t5, 0
-        or t4, t4, t5
-        bne t0, t1, :InitVideo.register
-        sd t4, $0(t3)
-
+    call SetRegisters(:VideoRegisters, :VideoRegisters.end)
     setreg t0, 100000                       // the video clock settles
 
     InitVideo.wait:
         bne t0, zero, :InitVideo.wait
         addiu t0, t0, -1
+}
+
+
+//------------------------------------------------------------------------------
+fnc SetRegisters(EE a0, EE a1)                          // table of GS registers, its end
+{
+    setreg t2, :Gs
+
+    SetRegisters.next:
+        lw t3, $0(a0)
+        lwu t4, $4(a0)
+        lwu t5, $8(a0)
+        addiu a0, a0, $c
+        addu t3, t3, t2
+        dsll32 t5, t5, 0
+        or t4, t4, t5
+        bne a0, a1, :SetRegisters.next
+        sd t4, $0(t3)
 }
 
 
@@ -123,6 +127,87 @@ VideoRegisters:
     hexcode $00000007
 
 VideoRegisters.end:
+
+
+//------------------------------------------------------------------------------
+// Leaves the GS to a game as it is after power on: no picture, empty memory, the drawing
+// state reset and the video mode of the kernel. Uses the memory of the save icons.
+//------------------------------------------------------------------------------
+fnc ReleaseVideo(void) \s0
+{
+    setreg t0, :Gs
+    sd zero, :Gs.Pmode(t0)
+    call ClearQuads(:Empty, :Empty.Quads)
+
+    setreg t0, :Packet.Upload
+    lui t1, $2000
+    or t0, t0, t1
+    lui t1, $0010                           // 32 bit pixels, 1024 wide, from block 0
+    sw t1, $14(t0)
+    addiu t1, zero, 1024                    // all 4 MB
+    sw t1, $30(t0)
+    sw t1, $34(t0)
+    call SendGif(:Packet.Upload, 5)
+
+    for (s0 = 16; s0 != 0; s0--)
+    {
+        setreg t0, :Packet.Image
+        lui t1, $2000
+        or t0, t0, t1
+        ori t1, zero, $c000                 // Empty.Quads, last packet
+        sw t1, $0(t0)
+        call SendGif(:Packet.Image, 1)
+        call SendGif(:Empty, :Empty.Quads)
+    }
+
+    call SendGif(:Packet.Finish, 2)
+    call WaitFinish()
+
+    addiu t1, zero, 1                       // reset
+    setreg t0, :Gif.Control
+    sw t1, $0(t0)
+    call SetRegisters(:ReleasedRegisters, :ReleasedRegisters.end)
+    addiu a0, zero, 1                       // interlaced, NTSC, frame mode
+    addiu a1, zero, 2
+    addiu a2, zero, 1
+    addiu v1, zero, :Sys.SetVideoMode
+    syscall
+}
+
+define Empty                $21000000
+define Empty.Quads          $4000
+
+
+ReleasedRegisters:
+    hexcode $1000                           // CSR: reset
+    hexcode $00000200
+    hexcode 0
+
+    hexcode $1010                           // IMR: no interrupts
+    hexcode $0000ff00
+    hexcode 0
+
+    hexcode $0000                           // PMODE: picture off
+    hexcode 0
+    hexcode 0
+
+    hexcode $0070                           // DISPFB1
+    hexcode 0
+    hexcode 0
+
+    hexcode $0080                           // DISPLAY1
+    hexcode 0
+    hexcode 0
+
+    hexcode $0090                           // DISPFB2
+    hexcode 0
+    hexcode 0
+
+    hexcode $00a0                           // DISPLAY2
+    hexcode 0
+    hexcode 0
+
+ReleasedRegisters.end:
 
 
 //==============================================================================

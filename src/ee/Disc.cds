@@ -102,6 +102,8 @@ fnc UpdateDisc(void) \s0
     UpdateDisc.connect:
         call ConnectDrive()
         sw zero, :Disc.Pause(s0)
+        addiu t0, zero, :Type.Checking      // until the drive answers
+        sw t0, :Disc.Type(s0)
         call NextStep(1)
         return
 
@@ -638,6 +640,88 @@ fnc GameReady(void)
 
 
 //------------------------------------------------------------------------------
+// The kernel starts the browser with "PowerOn" behind its path when the console was
+// switched on, and without it when a game has ended.
+//------------------------------------------------------------------------------
+fnc LookAtArgs(void)
+{
+    setreg t0, :Args
+    lw t1, $0(t0)
+    if (t1 == 2)
+    {
+        lw a0, $8(t0)
+        call SameText(a0, :Text.PowerOn)
+        setreg t0, :Vars
+        sw v0, :Var.PowerOn(t0)
+    }
+}
+
+string Text.PowerOn "PowerOn"
+
+
+//------------------------------------------------------------------------------
+// Runs once a frame. After power on the game in the drive starts as soon as the disc is
+// recognized. Another disc, no disc or a pressed button leaves the menu to the user.
+//------------------------------------------------------------------------------
+fnc UpdatePowerOn(void)
+{
+    setreg t9, :Vars
+    lw t0, :Var.PowerOn(t9)
+    if (t0 == zero)
+    {
+        return
+    }
+
+    lw t0, :Var.Held(t9)
+    if (t0 != zero)
+    {
+        sw zero, :Var.PowerOn(t9)
+        return
+    }
+
+    lw t0, :Var.Intro(t9)
+    if (t0 != zero)
+    {
+        return
+    }
+
+    call DriveReady()
+    if (v0 == zero)
+    {
+        return
+    }
+
+    setreg t0, :Disc
+    lw t1, :Disc.Type(t0)
+    addiu t2, t1, -1                        // Type.Checking to Type.CheckingLast
+    sltiu t2, t2, 4
+    if (t2 != zero)
+    {
+        return
+    }
+
+    addiu t2, t1, -18                       // Type.Ps2Cd to Type.Ps2Dvd
+    sltiu t2, t2, 3
+    lw t1, :Disc.IdState(t0)
+    if (t2 != zero)
+    {
+        if (t1 == :Id.Reading)
+        {
+            return
+        }
+    }
+
+    setreg t9, :Vars
+    sw zero, :Var.PowerOn(t9)
+    call GameReady()
+    if (v0 != zero)
+    {
+        call OpenStage(:Stage.Start)
+    }
+}
+
+
+//------------------------------------------------------------------------------
 // Runs once a frame. When the orb has the menu, the screen gets dark and the game starts. It
 // does not come back here unless it cannot be loaded; the kernel decides what happens then.
 //------------------------------------------------------------------------------
@@ -686,6 +770,7 @@ fnc UpdateStart(void)
         return
     }
 
+    call ReleaseVideo()
     setreg a0, :Disc.Path
     a1 = 0
     a2 = 0

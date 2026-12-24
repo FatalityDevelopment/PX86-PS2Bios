@@ -7,7 +7,7 @@ configurations, and sets up the console.
 
 ## Game Disc
 
-- Starts PlayStation 2 game discs
+- Starts PlayStation 2 game discs, and the one in the drive when the console is switched on
 - Shows the type of the disc and the ID of the game
 
 ## Memory Card

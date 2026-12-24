@@ -29,6 +29,7 @@ define Stack.Size           $00010000
 //------------------------------------------------------------------------------
 // System calls
 //------------------------------------------------------------------------------
+define Sys.SetVideoMode     $02
 define Sys.LoadProgram      $06
 define Sys.DisableDmac      $17
 define Sys.SetupThread      $3c
@@ -90,6 +91,7 @@ define Var.Held             $24             // buttons held in the last frame
 define Var.Step             $28             // 0 = all stands still, 1 to 7 = a movement
 define Var.MoveRow          $2c             // rows that the highlight moves
 define Var.Panel            $30             // 0 = closed, else picture number + 1
+define Var.PowerOn          $34             // 1 = the console was switched on: the disc in the drive starts
 define Var.Buffer           $38             // screen buffer to draw in, 0 or 1
 define Var.PadState         $50             // 0 = not tried, 1 = PADMAN works, below 0 = failed
 define Var.Row              $5c             // row of the highlight, 0 to 4

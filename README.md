@@ -28,7 +28,7 @@ ROM file names have at most 9 characters, so `OpSystem.elf` is stored as `OPSYST
 | `src/reset` | reset vector, ROM directory and file list |
 | `src/ee` | EE kernel: threads, semaphores, interrupts, alarms, SIF, TLB, program loading, unpacking |
 | `src/iop` | IOP kernel: sysmem, loadcore, intrman, dmacman, heaplib, vblank, secrman, excepman; NVM setup |
-| `src/modules` | IOP modules in ROM: `TIMEMANI` (hardware timers), `SYSCLIB` (memory, text, numbers, printf), `THREADMAN` (threads), `STDIO`, `SIFMAN` (transfers to the EE), `SIFCMD` (commands and remote calls), `IOMAN` (files and devices), `MODLOAD` (loads modules), `ROMDRV` (device rom0), `LOADFILE` and `FILEIO` (modules, programs, files and IOP memory for the EE), `SIO2MAN` (the port of controllers and cards), `PADMAN` (controllers for the EE), `MCMAN` (memory cards), `MCSERV` (memory cards for the EE), `LIBSD` (the sound processor), `CLEARSPU` (silences it), `CDVDMAN` (the CD/DVD drive, devices cdrom and cdrom0), `CDVDFSV` (the drive for the EE), `DEV9` (the expansion bay), `SSBUSC` (timing of the devices on the IOP's bus), `EESYNC` (tells the EE that the IOP has started) |
+| `src/modules` | IOP modules in ROM: `TIMEMANI` (hardware timers), `SYSCLIB` (memory, text, numbers, printf), `THREADMAN` (threads), `STDIO`, `SIFMAN` (transfers to the EE), `SIFCMD` (commands and remote calls), `IOMAN` (files and devices), `MODLOAD` (loads modules), `ROMDRV` (device rom0), `LOADFILE` and `FILEIO` (modules, programs, files and IOP memory for the EE), `SIO2MAN` (the port of controllers and cards), `PADMAN` (controllers for the EE), `MCMAN` (memory cards), `MCSERV` (memory cards for the EE), `LIBSD` (the sound processor), `CLEARSPU` (silences it), `CDVDMAN` (the CD/DVD drive, devices cdrom and cdrom0), `CDVDFSV` (the drive for the EE), `DEV9` (the expansion bay), `ATAD` (the hard disk's commands), `HDD` (partitions, device hdd0), `PFS` (files on a partition, device pfs0), `FILEXIO` (all file calls for the EE), `SSBUSC` (timing of the devices on the IOP's bus), `EESYNC` (tells the EE that the IOP has started) |
 | `src/opsystem` | the program that runs after boot |
 
 ## Starting discs
@@ -163,6 +163,18 @@ sum is wrong, the EE gets the values above, and a block with a wrong sum stays i
 Portuguese do not fit the first call: it says English and version 2, and the second one has the real language.
 
 The video standard is not a setting: the EE kernel starts in NTSC, and the `A` in ROMVER marks the console as American.
+
+## Hard disk
+
+`DEV9`, `ATAD`, `HDD`, `PFS` and `FILEXIO` do not start with the others; a program loads them by path. `rom0:HDD` takes `-o` (open partitions)
+and `-n` (headers in memory), `rom0:PFS` takes `-m` (mounts), `-o` (open files) and `-n` (blocks in memory).
+
+- Nothing formats a disk unless a program calls format. A disk without a known partition table is never written to.
+- Changes to the partition table, folders and files go to a journal first. After a power failure the next start finishes or drops
+  the last change. Zones can stay marked as used then; nothing frees them.
+- Disks up to 128 GB, partitions up to 1/64 of the disk with 64 further parts, files of more than 4 GB.
+- `FILEXIO` answers the EE library fileXio.
+- Reading a sector that the disk cannot read waits for ever.
 
 ## Original work
 

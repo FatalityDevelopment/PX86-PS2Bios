@@ -265,6 +265,24 @@ RomDirectory:
     hexcode 0
     hexcode :Cdvdfsv.size
 
+    print "ATAD"
+    hexcode 0
+    hexcode :Atad.size
+
+    print "HDD"
+    hexcode 0
+    hexcode 0
+    hexcode :Hdd.size
+
+    print "PFS"
+    hexcode 0
+    hexcode 0
+    hexcode :Pfs.size
+
+    print "FILEXIO"
+    hexcode 0
+    hexcode :Filexio.size
+
     hexcode 0
     hexcode 0
     hexcode 0
@@ -308,3 +326,7 @@ resource %next Clearspu "modules/CLEARSPU.irx"
 resource %next Dev9 "modules/DEV9.irx"
 resource %next Cdvdman "modules/CDVDMAN.irx"
 resource %next Cdvdfsv "modules/CDVDFSV.irx"
+resource %next Atad "modules/ATAD.irx"
+resource %next Hdd "modules/HDD.irx"
+resource %next Pfs "modules/PFS.irx"
+resource %next Filexio "modules/FILEXIO.irx"

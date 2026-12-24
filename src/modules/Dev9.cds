@@ -8,7 +8,7 @@
 
 ModuleId:
     hexcode :ModuleId.name
-    hexcode $00000109
+    hexcode $00000208                       // drivers ask for a module 2.x; the library is 1.9
 
 string ModuleId.name "dev9"
 

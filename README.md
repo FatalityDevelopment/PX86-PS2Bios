@@ -28,7 +28,7 @@ ROM file names have at most 9 characters, so `OpSystem.elf` is stored as `OPSYST
 | `src/reset` | reset vector, ROM directory and file list |
 | `src/ee` | EE kernel: threads, semaphores, interrupts, alarms, SIF, TLB, program loading, unpacking |
 | `src/iop` | IOP kernel: sysmem, loadcore, intrman, dmacman, heaplib, vblank, secrman, excepman; NVM setup |
-| `src/modules` | IOP modules in ROM: `TIMEMANI` (hardware timers), `SYSCLIB` (memory, text, numbers, printf), `THREADMAN` (threads), `STDIO`, `SIFMAN` (transfers to the EE), `SIFCMD` (commands and remote calls), `IOMAN` (files and devices), `MODLOAD` (loads modules), `ROMDRV` (device rom0), `LOADFILE` and `FILEIO` (modules, programs, files and IOP memory for the EE), `SIO2MAN` (the port of controllers and cards), `PADMAN` (controllers for the EE), `MCMAN` (memory cards), `MCSERV` (memory cards for the EE), `LIBSD` (the sound processor), `CLEARSPU` (silences it), `CDVDMAN` (the CD/DVD drive, devices cdrom and cdrom0), `CDVDFSV` (the drive for the EE), `DEV9` (the expansion bay), `ATAD` (the hard disk's commands), `HDD` (partitions, device hdd0), `PFS` (files on a partition, device pfs0), `FILEXIO` (all file calls for the EE), `SSBUSC` (timing of the devices on the IOP's bus), `EESYNC` (tells the EE that the IOP has started) |
+| `src/modules` | IOP modules in ROM: `TIMEMANI` (hardware timers), `SYSCLIB` (memory, text, numbers, printf), `THREADMAN` (threads), `STDIO`, `SIFMAN` (transfers to the EE), `SIFCMD` (commands and remote calls), `IOMAN` (files and devices), `MODLOAD` (loads modules), `ROMDRV` (device rom0), `LOADFILE` and `FILEIO` (modules, programs, files and IOP memory for the EE), `SIO2MAN` (the port of controllers and cards), `PADMAN` (controllers for the EE), `MCMAN` (memory cards), `MCSERV` (memory cards for the EE), `LIBSD` (the sound processor), `CLEARSPU` (silences it), `CDVDMAN` (the CD/DVD drive, devices cdrom and cdrom0), `CDVDFSV` (the drive for the EE), `DEV9` (the expansion bay), `ATAD` (the hard disk's commands), `HDD` (partitions, device hdd0), `PFS` (files on a partition, device pfs0), `FILEXIO` (all file calls for the EE), `SMAP` (the network adaptor), `PS2IP` (TCP/IP), `PS2IPS` (sockets for the EE), `SSBUSC` (timing of the devices on the IOP's bus), `EESYNC` (tells the EE that the IOP has started) |
 | `src/opsystem` | the program that runs after boot |
 
 ## Starting discs
@@ -175,6 +175,17 @@ and `-n` (headers in memory), `rom0:PFS` takes `-m` (mounts), `-o` (open files) 
 - Disks up to 128 GB, partitions up to 1/64 of the disk with 64 further parts, files of more than 4 GB.
 - `FILEXIO` answers the EE library fileXio.
 - Reading a sector that the disk cannot read waits for ever.
+
+## Network
+
+A program loads `DEV9`, `SMAP`, `PS2IP` and `PS2IPS` by path, in this order. `SMAP` sends and receives Ethernet frames. `PS2IP` (library
+ps2ip) is a TCP/IP stack of our own: ARP, IPv4 with fragments, ICMP echo, UDP, TCP, DHCP and DNS. Without arguments it gets
+its address from DHCP; with address, mask and gateway as arguments it uses those. `PS2IPS` answers the socket library of the EE.
+
+- There are 16 sockets. A TCP connection takes 24 KB of IOP memory while it is open, other sockets 16 KB.
+- The EE's requests are served one after the other, so one that waits holds up the rest.
+- There is no loopback and no multicast. The functions for network drivers of another stack do nothing.
+- Without an adaptor `PS2IP` stays, and connections fail at once.
 
 ## Original work
 

@@ -283,6 +283,18 @@ RomDirectory:
     hexcode 0
     hexcode :Filexio.size
 
+    print "SMAP"
+    hexcode 0
+    hexcode :Smap.size
+
+    print "PS2IP"
+    hexcode 0
+    hexcode :Ps2ip.size
+
+    print "PS2IPS"
+    hexcode 0
+    hexcode :Ps2ips.size
+
     hexcode 0
     hexcode 0
     hexcode 0
@@ -330,3 +342,6 @@ resource %next Atad "modules/ATAD.irx"
 resource %next Hdd "modules/HDD.irx"
 resource %next Pfs "modules/PFS.irx"
 resource %next Filexio "modules/FILEXIO.irx"
+resource %next Smap "modules/SMAP.irx"
+resource %next Ps2ip "modules/PS2IP.irx"
+resource %next Ps2ips "modules/PS2IPS.irx"

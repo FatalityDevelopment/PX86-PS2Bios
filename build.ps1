@@ -4,6 +4,10 @@
 #   build.ps1 -Configuration Release   build\release: the ROM, nothing else
 #   build.ps1 -Publish                 a Release build, copied to release\, which is in the repository
 #
+# OpSystem is a repository of its own, linked as the submodule src\opsystem. "git submodule update --init" gets
+# the version that belongs to this one, "git submodule update --remote" the newest. -OpSystem ..\folder takes
+# another copy of it, to try changes. It is compressed: the executable in the ROM unpacks itself.
+#
 # In build\debug the parts are in folders with the names of those in src that they come from, with their
 # label maps. rom_contents.txt lists each file in the ROM with its source.
 param([ValidateSet('Debug', 'Release')][string]$Configuration = 'Debug', [switch]$Publish,
@@ -14,13 +18,14 @@ if ($Publish) {
     $Configuration = 'Release'
 }
 $src = Join-Path $PSScriptRoot 'src'; $out = Join-Path $PSScriptRoot "build\$($Configuration.ToLower())"
-if (!$OpSystem) { $OpSystem = "$src\opsystem\OpSystem.cds" }
+if (!$OpSystem) { $OpSystem = "$src\opsystem" }
+if (!(Test-Path "$OpSystem\build.ps1")) { throw "OpSystem is not in $OpSystem. Get it with: git submodule update --init" }
 if (!$Compiler) { $Compiler = Join-Path $PSScriptRoot '..\CodeDesigner3.2a\bin\Release\net10.0\CD3_Compile.exe' }
 $OpSystem = (Resolve-Path $OpSystem).Path; $Compiler = (Resolve-Path $Compiler).Path
 
 # A Release build makes its parts in a temporary folder
 $parts = if ($Configuration -eq 'Release') { Join-Path ([IO.Path]::GetTempPath()) "px86_ps2bios_$([Guid]::NewGuid().ToString('N'))" } else { $out }
-$folders = 'ee', 'iop', 'modules', 'opsystem', 'reset'
+$folders = 'ee', 'iop', 'modules', 'opsystem', 'loader', 'reset'
 foreach ($folder in $folders) {
     if (Test-Path "$parts\$folder") { Remove-Item -Recurse "$parts\$folder" }
     New-Item -ItemType Directory -Force "$parts\$folder" | Out-Null
@@ -41,8 +46,11 @@ try {
         'Usbd', 'Usbmass', 'Massfs'
     Build @('-o', 'ee\EeKernel.bin', '-base', '0x80000000', '-map', 'ee\EeKernel.map') 'ee' $ee
     Build @('-iop', '-o', 'iop\IopKernel.bin', '-base', '0', '-map', 'iop\IopKernel.map') 'iop' @(Get-Content "$src\iop\files.txt")
-    & $Compiler -q -elf 'opsystem\OpSystem.elf' $OpSystem
-    if ($LASTEXITCODE) { throw 'OpSystem did not compile' }
+    & "$OpSystem\build.ps1" -Compiler $Compiler | Out-Null
+    Copy-Item "$OpSystem\build\debug\OpSystem.map" 'opsystem'
+    & $Compiler -q -pack "$OpSystem\build\debug\OpSystem.elf" -elf 'opsystem\OpSystem.elf'
+    if ($LASTEXITCODE) { throw 'OpSystem was not compressed' }
+    Build @('-elf', 'loader\Loader.elf', '-map', 'loader\Loader.map') 'loader' @('Loader')
     foreach ($module in $modules) { & "$PSScriptRoot\module.ps1" -Source "$src\modules\$module.cds" -Out "$parts\modules\$($module.ToUpper()).irx" -Compiler $Compiler }
     Copy-Item "$src\reset\IopConf.txt" 'reset'
     Build @('-o', "$out\$Rom", '-base', '0xBFC00000', '-size', '0x400000', '-map', 'reset\Rom.map') 'reset' @('Reset')
@@ -56,7 +64,7 @@ finally {
 $bytes = [IO.File]::ReadAllBytes("$out\$Rom"); $place = 0
 function Commas([long]$Number) { $Number.ToString('N0', [Globalization.CultureInfo]::InvariantCulture) }
 $from = @{ RESET = 'src\reset\Reset.cds'; ROMDIR = 'src\reset\Reset.cds'; ROMVER = 'src\reset\Reset.cds'
-    EEKERNEL = 'src\ee\*.cds'; IOPKERNEL = 'src\iop\*.cds'; IOPCONF = 'src\reset\IopConf.txt'; OPSYSTEM = 'src\opsystem\OpSystem.cds' }
+    EEKERNEL = 'src\ee\*.cds'; IOPKERNEL = 'src\iop\*.cds'; IOPCONF = 'src\reset\IopConf.txt'; OPSYSTEM = 'src\opsystem, compressed'; LOADER = 'src\loader\Loader.cds' }
 foreach ($module in $modules) { $from[$module.ToUpper()] = "src\modules\$module.cds" }
 $contents = for ($at = 0x800; $bytes[$at]; $at += 16) {
     $name = [Text.Encoding]::ASCII.GetString($bytes, $at, 10).TrimEnd([char]0); $size = [BitConverter]::ToInt32($bytes, $at + 12)

@@ -8,10 +8,12 @@
 //==============================================================================
 
 //------------------------------------------------------------------------------
-// The first program: load OpSystem from ROM, then ExecPS2() it
+// The first program: when both processors are ready, load OpSystem from ROM, then
+// ExecPS2() it. An emulator that starts a game itself waits for this system call.
 //------------------------------------------------------------------------------
 StartOpSystem:
     call Print(:Text.Banner)
+    call WaitForIop()
     call LoadRomElf(:Text.OpSystem)
     if (v0 == zero)
     {
@@ -34,8 +36,33 @@ OpSystemArgv:
 
 string Text.OpSystemPath "rom0:OPSYSTEM"
 string Text.OpSystem "OPSYSTEM"
+string Text.Loader "LOADER"
 string Text.Banner "PX86 EE kernel\n"
 string Text.Missing "OPSYSTEM is missing from the ROM\n"
+
+
+//------------------------------------------------------------------------------
+// Waits until the IOP has started its modules. By then the IOP kernel has left the
+// settings from the NVM in its memory, at V.EeSettings (src/iop/Layout.cds).
+//------------------------------------------------------------------------------
+fnc WaitForIop(void)
+{
+    setreg t0, $b000f230                    // flags of the IOP
+
+    WaitForIop.look:
+        lw t1, $0(t0)
+        lui t2, 4
+        and t1, t1, t2
+        beq t1, zero, :WaitForIop.look
+        nop
+
+    lui t0, $1c00                           // memory of the IOP
+    lw t1, $5020(t0)
+    lw t2, $5024(t0)
+    lui t0, $8001
+    sw t1, :K.OsdConfig(t0)
+    sw t2, :K.OsdConfig2(t0)
+}
 
 
 //==============================================================================
@@ -278,8 +305,8 @@ fnc StoreArgs(EE a0, EE a1)                             // argc, argv
 
 
 //------------------------------------------------------------------------------
-// LoadExecPS2(path, argc, argv) and Exit: run a program from ROM. Any other path
-// starts OpSystem, which loads discs, with that path in front of the arguments.
+// LoadExecPS2(path, argc, argv): runs a program from ROM. Any other path starts the
+// loader (src/loader), which loads discs, with that path in front of the arguments.
 //------------------------------------------------------------------------------
 fnc LoadExecPS2(EE a0, EE a1, EE a2) \s0,s1,s2          // path, argc, argv
 {
@@ -300,9 +327,16 @@ fnc LoadExecPS2(EE a0, EE a1, EE a2) \s0,s1,s2          // path, argc, argv
         }
     }
 
-    call ListArgs(s0, s1, s2)
+    call StartLoader(s0, s1, s2)
+}
+
+
+//------------------------------------------------------------------------------
+fnc StartLoader(EE a0, EE a1, EE a2) \s1                // path, argc, argv
+{
+    call ListArgs(a0, a1, a2)
     s1 = v0
-    call LoadRomElf(:Text.OpSystem)
+    call LoadRomElf(:Text.Loader)
     daddu a0, v0, zero
     setreg a3, $8001c400
     call ExecPS2(a0, 0, s1, a3)
@@ -338,9 +372,11 @@ fnc ListArgs(EE a0, EE a1, EE a2)                       // path, argc, argv
 
 
 //------------------------------------------------------------------------------
+// Exit and ExecOSD: back to OpSystem. The loader restarts the IOP before.
+//------------------------------------------------------------------------------
 fnc Exit(void)
 {
-    call LoadExecPS2(:Text.OpSystemPath, 0, 0)
+    call StartLoader(:Text.OpSystemPath, 0, 0)
 }
 
 
@@ -349,5 +385,5 @@ fnc ExecOsd(EE a0, EE a1)                               // argc, argv
 {
     daddu t0, a0, zero
     daddu t1, a1, zero
-    call LoadExecPS2(:Text.OpSystemPath, t0, t1)
+    call StartLoader(:Text.OpSystemPath, t0, t1)
 }

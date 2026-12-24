@@ -7,19 +7,31 @@ An original PS2 boot ROM (ROM0) for PX86, written in CodeDesigner 3 source (`.cd
     powershell -File build.ps1 -Publish                 # a release build, copied to release\
 
 The ROM is `px86_ps2bios.bin` (4 MB). `build` stays out of the repository; `release` holds the official ROM and is in it.
-Debug and release hold the same ROM. In `build\debug`, the folders `ee`, `iop`, `modules`, `opsystem` and `reset` have what was
-compiled from the folders of the same name in `src`, with label maps. `rom_contents.txt` lists each file in the ROM with its address,
+Debug and release hold the same ROM. In `build\debug`, the folders `ee`, `iop`, `modules`, `opsystem`, `loader` and `reset`
+have what was compiled from the folders of the same name in `src`, with label maps. `rom_contents.txt` lists each file in the ROM with its address,
 size and source.
 
 It needs `CD3_Compile.exe` from [CodeDesigner3.2a](https://github.com/mbacker80/CodeDesigner3.2a): give its location with `-Compiler path`.
+
+## OpSystem
+
+The program that runs after boot is [PX86-PS2BiosBrowser](https://github.com/FatalityDevelopment/PX86-PS2BiosBrowser), a repository of
+its own. It is linked as the submodule `src/opsystem`: this repository records which version of it belongs to the ROM.
+
+    git clone --recurse-submodules <this repository>    # both at once
+    git submodule update --init                         # the recorded version, after a clone without it or a pull
+    git submodule update --remote                       # the newest version; commit src/opsystem to record it
+    powershell -File build.ps1 -OpSystem ..\PX86-PS2BiosBrowser     # another copy on the disk, to try changes
+
+The build compiles it and compresses it with `CD3_Compile -pack`, so the ROM holds an executable that unpacks itself.
 
 ## Boot sequence
 
 1. Both processors start at `$bfc00000`. `Reset.cds` reads the processor ID and jumps through `StartTable`.
 2. EE: prints the title on its stdio port and copies the EE kernel to `$80000000`. IOP: copies the IOP kernel to `$00000000`.
-3. The IOP kernel fills in the console ID and settings if the NVM has none, tells the EE it is up and waits in its disc service.
-4. The EE kernel loads `OpSystem.elf` from ROM and starts it with the ExecPS2 system call.
-5. OpSystem reads `SYSTEM.CNF` and loads the program that `BOOT2` names, restarts the IOP with modules, and runs the program with ExecPS2. Without a disc it says so and halts.
+3. The IOP kernel fills in the console ID and settings if the NVM has none, reads the settings for the EE, starts the modules in the ROM and then tells the EE that it is ready.
+4. The EE kernel sets up its side, waits for the IOP and takes over the settings.
+5. With both processors ready, the EE kernel loads `OpSystem.elf` from ROM and starts it with the ExecPS2 system call. It is the first ExecPS2 after power on, where an emulator can step in to start a program itself.
 
 ROM file names have at most 9 characters, so `OpSystem.elf` is stored as `OPSYSTEM`.
 
@@ -29,19 +41,21 @@ ROM file names have at most 9 characters, so `OpSystem.elf` is stored as `OPSYST
 | `src/ee` | EE kernel: threads, semaphores, interrupts, alarms, SIF, TLB, program loading, unpacking |
 | `src/iop` | IOP kernel: sysmem, loadcore, intrman, dmacman, heaplib, vblank, secrman, excepman; NVM setup |
 | `src/modules` | IOP modules in ROM: `TIMEMANI` (hardware timers), `SYSCLIB` (memory, text, numbers, printf), `THREADMAN` (threads), `STDIO`, `SIFMAN` (transfers to the EE), `SIFCMD` (commands and remote calls), `IOMAN` (files and devices), `MODLOAD` (loads modules), `ROMDRV` (device rom0), `LOADFILE` and `FILEIO` (modules, programs, files and IOP memory for the EE), `SIO2MAN` (the port of controllers and cards), `PADMAN` (controllers for the EE), `MCMAN` (memory cards), `MCSERV` (memory cards for the EE), `LIBSD` (the sound processor), `CLEARSPU` (silences it), `CDVDMAN` (the CD/DVD drive, devices cdrom and cdrom0), `CDVDFSV` (the drive for the EE), `DEV9` (the expansion bay), `ATAD` (the hard disk's commands), `HDD` (partitions, device hdd0), `PFS` (files on a partition, device pfs0), `FILEXIO` (all file calls for the EE), `SMAP` (the network adaptor), `PS2IP` (TCP/IP), `PS2IPS` (sockets for the EE), `USBD` (USB devices and hubs), `USBMASS` (USB sticks), `MASSFS` (files on them, device mass), `SSBUSC` (timing of the devices on the IOP's bus), `EESYNC` (tells the EE that the IOP has started) |
-| `src/opsystem` | the program that runs after boot |
+| `src/opsystem` | the program that runs after boot, a submodule |
+| `src/loader` | loads programs from a disc, and starts OpSystem again after them |
 
 ## Starting discs
 
-- The EE cannot reach the drive, so OpSystem asks the IOP kernel to find and read files (`DiscService` in `src/iop/Disc.cds`).
-  Requests and answers travel over the SIF's DMA channels.
+- `LoadExecPS2()` of a program on the disc starts `LOADER` from ROM, below the memory that programs use. OpSystem starts games this way,
+  and games start their other programs. The program gets its path and arguments.
+- The EE cannot reach the drive, so the loader restarts the IOP into a service that finds and reads files (`DiscService` in
+  `src/iop/Disc.cds`). Requests and answers travel over the SIF's DMA channels. Then the IOP starts again with its modules.
 - Games expect the IOP libraries for threads, files, SIF and CD/DVD to be running already. The ROM has its own.
   When the disc has an update image (`IOPRP*.IMG` or `DNAS*.IMG`), modules from the first one take their place at run time.
   The ROM file holds no Sony modules.
 - `src/reset/IopConf.txt` gives the modules and their order. Each comes from the image, or else from ROM if it is there.
 - When a game restarts the IOP (`rom0:UDNL cdrom0:\...\IOPRP300.IMG;1`), the IOP kernel starts again with that image.
-- `LoadExecPS2()` of a program on the disc goes through OpSystem too; the program gets its path and arguments.
-  `Exit()` starts the disc again.
+- `Exit()` leads back to OpSystem, with the modules from ROM on the IOP. So does a program that cannot be loaded.
 
 ## Extended system calls
 
@@ -61,8 +75,8 @@ work as on a console. Programs cannot replace them with `SetSyscall`.
 
 The data is LZMA; the compiler's README describes the format. The call runs as a part of the calling thread, in kernel mode and with
 interrupts on, so other threads and handlers go on meanwhile. It needs 11 KB of that thread's stack. An interrupt handler
-can use it too, with `-$100`. An executable that the compiler packed makes this call itself when it starts; OpSystem and
-`LoadExecPS2` load it like any other.
+can use it too, with `-$100`. An executable that the compiler packed makes this call itself when it starts;
+`LoadExecPS2` loads it like any other.
 
 `UnpackExecPS2` takes a program packed into one file with `CD3_Compile -pack game.elf -o game.pak`. The description is at the start of
 that file: the marker `CDZ1`, the entry point, and where each section goes. The compressed data follows. The file has no code of
@@ -75,7 +89,7 @@ its own, and the program can use all memory from `$00100000` on.
     syscall                                 // comes back only with -1: not in the ROM, or not a packed program
 
 The program starts like after `LoadExecPS2`: through `eret` at its entry point, in user mode with interrupts on, as thread 1, with the
-path as its first argument. Only ROM files are checked before the old program goes. From the disc, OpSystem loads the
+path as its first argument. Only ROM files are checked before the old program goes. From the disc, the loader reads the
 file and says so on the serial port if it cannot. It tells packed programs by their marker, so `LoadExecPS2` starts them
 from the disc too, and `BOOT2` in `SYSTEM.CNF` can name one.
 
@@ -155,7 +169,7 @@ tables of sysmem and loadcore and loadcore's data in the places they expect.
 and `$36`, and writes only what is blank, with `$13`, `$40`/`$42`/`$43` and `$3e`. It then reads the ID back and says on
 the serial port if the controller did not store it. Everybody who uses this ROM unchanged has the same ID.
 
-Before OpSystem looks for the disc, it asks the IOP kernel for the settings (command 4 of the disc service) and gives them to the EE kernel:
+At power on, and before OpSystem starts again, the EE kernel gets the settings from the IOP kernel:
 language, screen format, video output, digital sound, time zone, summer time, and date and time format. `GetOsdConfigParam` and
 `GetOsdConfigParam2` answer with them. The IOP kernel reads them from the disc controller at that moment. If the block is not set up or its
 sum is wrong, the EE gets the values above, and a block with a wrong sum stays in the NVM as it is. The EE kernel keeps the settings through

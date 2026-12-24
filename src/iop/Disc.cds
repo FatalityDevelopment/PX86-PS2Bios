@@ -1,11 +1,13 @@
 /*******************************************************************************
  IOP kernel - disc files, the disc service for the EE, and restarts
 
- The EE cannot reach the drive. After power on the IOP kernel waits in
- DiscService, where OpSystem has it find and read files. OpSystem then sends the
- command "rom0:UDNL": the IOP starts again, this time with the modules of the
- game's own update image, and leaves the drive to them.
- A game restarts the IOP the same way, naming the image it wants.
+ After power on the IOP starts the modules from ROM. The EE cannot reach the drive,
+ so to start a program from a disc the loader (src/loader) restarts the IOP with the
+ command "rom0:DISC": the kernel stays in DiscService then, where the loader has it
+ find and read files. The loader ends that with "rom0:UDNL": the IOP starts again,
+ this time with the modules of the game's own update image, and leaves the drive to
+ them. A game restarts the IOP the same way, naming the image it wants. "rom0:BOOT"
+ starts the modules from ROM, as after power on.
 
  Work memory (V.Disc, $8600 bytes):
    $0000  sectors as the drive sends them, 16 at most
@@ -530,6 +532,17 @@ fnc SearchDisc(EE a0) \s0,s1,s2,s3                      // name
 fnc LoadImage(void) \s0,s1
 {
     setreg s0, :V.Command
+    lbu t0, $0(s0)
+    if (t0 == zero)                         // after power on
+    {
+        return 0
+    }
+
+    lw t0, $4(s0)
+    if (t0 == $4f4f423a)                    // "rom0:BOOT"
+    {
+        return 0
+    }
 
     LoadImage.word:                         // "rom0:UDNL image": go to the second word
         lbu t0, $0(s0)

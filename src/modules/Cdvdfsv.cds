@@ -810,7 +810,7 @@ fnc SectorBytes(EE a0) \s0                              // of a mode, as the dis
 //------------------------------------------------------------------------------
 // ReadUnaligned(request, function, bytes in a sector): DMA puts data on whole 16 bytes
 // only. What lies in front of the first ones and behind the last ones goes to the EE in
-// the Ends structure.
+// the Ends structure. Returns how many bytes were read.
 //------------------------------------------------------------------------------
 fnc ReadUnaligned(EE a0, EE a1, EE a2) \s0,s1,s2
 {
@@ -858,7 +858,7 @@ fnc ReadUnaligned(EE a0, EE a1, EE a2) \s0,s1,s2
         call SendData(s2, a1, :Ends.Bytes)
 
     ReadUnaligned.end:
-        return 1
+        lw v0, :W.Done(s1)
 }
 
 

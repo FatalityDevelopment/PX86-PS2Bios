@@ -1,15 +1,17 @@
 /*******************************************************************************
- OpSystem - the program the EE kernel loads from ROM and starts with ExecPS2()
+ Loader - starts programs from a disc, and OpSystem again
 
- It starts the game in the drive: reads SYSTEM.CNF, loads the program BOOT2 names,
- restarts the IOP with modules from the disc and runs the program. LoadExecPS2()
- also comes here, with the program's path and arguments. Without a disc it halts;
- the system browser will take that place.
+ The EE kernel starts it from ROM for LoadExecPS2(), with the program's path and
+ arguments: it loads the program, restarts the IOP with modules from the disc and runs
+ the program. Exit() comes here too, with the path of OpSystem: then the IOP gets the
+ modules from ROM again before OpSystem starts. If a program cannot be loaded, OpSystem
+ starts as well.
 
  It stays below $00100000, where programs begin. The drive belongs to the IOP, so
  all reading goes through the disc service of the IOP kernel (src/iop/Disc.cds).
  ******************************************************************************/
 
+define Sys.LoadExecPS2      $06
 define Sys.ExecPS2          $07
 define Sys.SetupThread      $3c
 define Sys.SetOsdConfig     $4a
@@ -39,7 +41,7 @@ define Stack                $000e0000
 
 address $00082000
 
-OpSystem:
+Loader:
     addiu a0, zero, 0                       // gp
     setreg a1, :Stack
     setreg a2, $00010000
@@ -64,59 +66,54 @@ fnc Main(void) \s0,s1
     call ConnectDisc()
     setreg t0, :Args
     lw s0, $4(t0)                           // argv[0]
-    lw t2, $0(t0)
-    beq t2, zero, :Main.path                // none: the program ended with Exit()
-    daddu t1, zero, zero
-
     lw t1, $0(s0)
-
-    Main.path:
-
-    if (t1 != $6f726463)                    // "cdro": LoadExecPS2() of a program on the disc
+    if (t1 == $6f726463)                    // "cdro"
     {
-        call ReadSettings()
-        call ReadBootPath()
-        if (v0 == zero)
+        call LoadProgram(s0)
+        if (v0 != zero)
         {
-            call Print(:Text.NoDisc)
-            return 0
-        }
+            s1 = v0
+            call Print(:Text.Starting)
+            call Print(s0)
+            call Print(:Text.Newline)
+            call RestartIop(:Text.DiscModules)
 
-        s0 = v0
-        setreg t0, :Args                    // the program gets its own path as argv[0]
-        addiu t1, zero, 1
-        sw t1, $0(t0)
-        sw s0, $4(t0)
+            daddu a0, s1, zero              // entry
+            daddu a1, zero, zero            // gp: set by the program itself
+            setreg t0, :Args
+            lw a2, $0(t0)
+            addiu a3, t0, 4
+            addiu v1, zero, :Sys.ExecPS2
+            syscall
+        }
     }
 
-    call LoadProgram(s0)
-    if (v0 == zero)
+    setreg t0, :Args
+    lw t1, $0(t0)
+    addiu s1, t1, -1                        // OpSystem gets the arguments behind its path
+    lw t2, $4(s0)
+    if (t2 != $53504f3a)                    // "rom0:OPSYSTEM"
     {
         call Print(:Text.NoProgram)
         call Print(s0)
         call Print(:Text.Newline)
-        return 0
+        s1 = 0
     }
 
-    s1 = v0
-    call Print(:Text.Starting)
-    call Print(s0)
-    call Print(:Text.Newline)
-    call RestartIop()
-
-    daddu a0, s1, zero                      // entry
-    daddu a1, zero, zero                    // gp: set by the program itself
-    setreg t0, :Args
-    lw a2, $0(t0)
-    addiu a3, t0, 4
-    addiu v1, zero, :Sys.ExecPS2
+    call ReadSettings()
+    call RestartIop(:Text.RomModules)
+    setreg a0, :Text.OpSystem
+    daddu a1, s1, zero
+    setreg a2, :Args
+    addiu a2, a2, 8
+    addiu v1, zero, :Sys.LoadExecPS2
     syscall
 }
 
-string Text.NoDisc "OpSystem: no PlayStation 2 disc\n"
-string Text.NoProgram "OpSystem: cannot load "
-string Text.Starting "OpSystem: starting "
+string Text.NoProgram "Loader: cannot load "
+string Text.Starting "Loader: starting "
 string Text.Newline "\n"
+string Text.OpSystem "rom0:OPSYSTEM"
 
 
 //------------------------------------------------------------------------------
@@ -226,9 +223,8 @@ fnc PacketText(EE a0, EE a1)
 
 
 //------------------------------------------------------------------------------
-// After power on the IOP is in its disc service. When a program is running already
-// (LoadExecPS2), the modules in the IOP get the command to restart it into the
-// service: header (size, 0, command number, 0), length of the text, 0, text.
+// The modules in the IOP get the command to restart it into the disc service, unless it
+// is there already: header (size, 0, command number, 0), length of the text, 0, text.
 //------------------------------------------------------------------------------
 fnc ConnectDisc(void) \s0
 {
@@ -292,9 +288,10 @@ fnc Request(EE a0) \s0                                  // command
 // The IOP leaves the service and loads its modules. The transfer channel and the
 // kernel's SIF registers go back to how a program finds them after power on.
 //------------------------------------------------------------------------------
-fnc RestartIop(void) \s0
+fnc RestartIop(EE a0) \s0                               // command
 {
-    call PacketText(0, :Text.Modules)
+    daddu a1, a0, zero
+    call PacketText(0, a1)
     lui a1, 7
     call SetSifReg(4, a1)
     call GetSifReg(2)
@@ -318,13 +315,13 @@ fnc RestartIop(void) \s0
     call SetSifReg(a0, 0)
 }
 
-string Text.Modules "rom0:UDNL"
+string Text.DiscModules "rom0:UDNL"
+string Text.RomModules "rom0:BOOT"
 
 
 //------------------------------------------------------------------------------
-// Gives the EE kernel the settings that are in the NVM now. They stay there when
-// programs follow each other. After LoadExecPS2() of a program on the disc this is
-// not done again, so that what a program set itself also stays.
+// Gives the EE kernel the settings that are in the NVM now, before OpSystem starts.
+// Programs that follow each other keep them, also what a program set itself.
 //------------------------------------------------------------------------------
 fnc ReadSettings(void)
 {
@@ -374,96 +371,6 @@ fnc ReadSectors(EE a0, EE a1)                           // first sector, count
     setreg t0, :Reply
     lw v0, $0(t0)
 }
-
-
-//------------------------------------------------------------------------------
-// Finds the line "BOOT2 = path" in SYSTEM.CNF. Returns the path, or 0.
-//------------------------------------------------------------------------------
-fnc ReadBootPath(void) \s0
-{
-    call FindFile(:Text.Cnf)
-    if (v0 == zero)
-    {
-        return 0
-    }
-
-    daddu a0, v0, zero
-    slti t0, v1, 2047
-    if (t0 == zero)
-    {
-        addiu v1, zero, 2047
-    }
-
-    s0 = v1
-    call ReadSectors(a0, 1)
-    if (v0 == zero)
-    {
-        return 0
-    }
-
-    setreg t0, :Buffer
-    addu t1, t0, s0
-    sb zero, $0(t1)
-
-    ReadBootPath.find:
-        lbu t1, $0(t0)
-        beq t1, zero, :ReadBootPath.none
-        lwr t1, $0(t0)
-
-        lwl t1, $3(t0)
-        lbu t2, $4(t0)
-        addiu t0, t0, 1
-        setreg t3, $544f4f42                // "BOOT"
-        bne t1, t3, :ReadBootPath.find
-        addiu t3, zero, $32                 // "2"
-
-        bne t2, t3, :ReadBootPath.find
-        nop
-
-    addiu t0, t0, 4
-
-    ReadBootPath.space:                     // spaces, tabs and =
-        lbu t1, $0(t0)
-        beq t1, zero, :ReadBootPath.none
-        addiu t0, t0, 1
-
-        sltiu t2, t1, 33
-        bne t2, zero, :ReadBootPath.space
-        addiu t2, zero, $3d
-
-        beq t1, t2, :ReadBootPath.space
-        nop
-
-    addiu t0, t0, -1
-    setreg v0, :BootPath
-    daddu t3, v0, zero
-    addiu t4, v0, 79
-
-    ReadBootPath.copy:
-        lbu t1, $0(t0)
-        addiu t0, t0, 1
-        sltiu t2, t1, 33
-        bne t2, zero, :ReadBootPath.end
-        nop
-
-        sb t1, $0(t3)
-        addiu t3, t3, 1
-        bne t3, t4, :ReadBootPath.copy
-        nop
-
-    ReadBootPath.end:
-        sb zero, $0(t3)
-        return v0
-
-    ReadBootPath.none:
-        return 0
-}
-
-string Text.Cnf "SYSTEM.CNF"
-
-memalign 16
-BootPath:
-    addradd 80
 
 
 //==============================================================================
@@ -798,4 +705,4 @@ fnc Clear(EE a0, EE a1)                                 // address, bytes
     }
 }
 
-elf.entry :OpSystem
+elf.entry :Loader

@@ -77,7 +77,8 @@ KernelStart:                                // a0 = restart command, or 0 after 
     if (s0 == zero)
     {
         call InitNvm()
-        call DiscService()                  // does not come back: it ends in a restart
+        call EeSettings(:V.EeSettings)
+        goto :KernelStart.modules           // without a command: only modules from ROM
     }
 
     addiu t0, zero, :V.Command
@@ -101,15 +102,17 @@ KernelStart:                                // a0 = restart command, or 0 after 
         lw t0, $4(t0)
         if (t0 == $5349443a)                // "rom0:DISC": back to the service
         {
-            call DiscService()
+            call DiscService()              // does not come back: it ends in a restart
         }
 
-    call BootModules()
+    KernelStart.modules:
+        call BootModules()
+
     s0 = v0
     call RunCallbacks()
     if (s0 == zero)
     {
-        call DiscService()                  // the EE cannot send commands: stay available to OpSystem
+        call DiscService()                  // the EE cannot send commands: stay available to the loader
     }
 
     call QueryLibrary(:EesyncTable)

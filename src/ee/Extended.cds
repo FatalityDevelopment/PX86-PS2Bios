@@ -166,7 +166,7 @@ fnc Unpack(EE a0, EE a1, EE a2) \s0,s1,s2,s3,s4,s5      // blob, info, address
 // LoadExecPS2 for a file that starts with the info and has the blob behind it, as
 // CD3_Compile -pack game.elf -o game.pak writes it. The program gets the path as its
 // first argument, then those given here. From the ROM it is unpacked right here;
-// any other path goes to OpSystem, which reads the disc.
+// any other path goes to the loader, which reads the disc.
 //
 // ExecPS2 fills in the first thread's saved registers. The way out of this system call
 // loads those and ends with eret: the program starts at its entry point in user mode

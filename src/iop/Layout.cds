@@ -24,6 +24,7 @@ define V.Pending            $0948           // import tables whose library is no
 define V.ModuleList         $0950
 define V.ModuleCount        $0954
 define V.ModuleIndex        $0958
+define V.EeSettings         $5020           // two words for the EE kernel, which reads them here (src/ee/Loader.cds)
 define V.DefaultHandler     $503c
 define V.Exceptions         $5040           // first handler of each of the 16 causes
 define V.BootModes          $5080

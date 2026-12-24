@@ -26,7 +26,7 @@ ROM file names have at most 9 characters, so `OpSystem.elf` is stored as `OPSYST
 | `src/reset` | reset vector, ROM directory and file list |
 | `src/ee` | EE kernel: threads, semaphores, interrupts, alarms, SIF, TLB, program loading |
 | `src/iop` | IOP kernel: sysmem, loadcore, intrman, dmacman, heaplib, vblank, secrman, excepman; NVM setup |
-| `src/modules` | IOP modules in ROM: `TIMEMANI` (hardware timers), `SYSCLIB` (memory, text, numbers, printf), `THREADMAN` (threads), `STDIO`, `SIFMAN` (transfers to the EE), `SIFCMD` (commands and remote calls), `IOMAN` (files and devices), `MODLOAD` (loads modules), `ROMDRV` (device rom0), `LOADFILE` and `FILEIO` (modules, programs, files and IOP memory for the EE) |
+| `src/modules` | IOP modules in ROM: `TIMEMANI` (hardware timers), `SYSCLIB` (memory, text, numbers, printf), `THREADMAN` (threads), `STDIO`, `SIFMAN` (transfers to the EE), `SIFCMD` (commands and remote calls), `IOMAN` (files and devices), `MODLOAD` (loads modules), `ROMDRV` (device rom0), `LOADFILE` and `FILEIO` (modules, programs, files and IOP memory for the EE), `SIO2MAN` (the port of controllers and cards), `PADMAN` (controllers for the EE), `MCMAN` (memory cards), `MCSERV` (memory cards for the EE) |
 | `src/opsystem` | the program that runs after boot |
 
 ## Starting discs
@@ -70,6 +70,18 @@ modules. Games with a newer library bring the two modules that belong to it: the
 
 - What a program writes to `tty` appears on the serial port.
 - `LOADFILE` answers for a program file that is cut off. It does not answer the question for its version.
+
+Programs load `SIO2MAN`, `PADMAN`, `MCMAN` and `MCSERV` themselves when they need them, for example `rom0:SIO2MAN`. They do not
+start with the console.
+
+- `SIO2MAN` lets one thread at a time use the port, through its registers or by DMA.
+- `PADMAN` reads controllers in ports 1 and 2 in every vertical blank and sends their state to the EE. It speaks the protocol
+  that the EE library uses with a module in ROM: analog mode, pressures and motors, but no multitap.
+- `MCMAN` has the library mcman and the device `mc0:` and `mc1:`. It keeps six blocks of 8 KB in memory while it works on them, and writes
+  them back at the end of each call, except for writes to an open file, which wait until it is closed or flushed. It repairs single wrong
+  bits. Folders are made in the root only, three files can be open at once, and a deleted file can come back until
+  something takes its place.
+- `MCSERV` answers both sets of function numbers that the EE library knows.
 
 Programs on the EE find IOP libraries by reading IOP memory from `$800`. `src/iop/Kernel.cds` keeps the module records, the
 tables of sysmem and loadcore and loadcore's data in the places they expect.

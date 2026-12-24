@@ -26,7 +26,7 @@ try {
     Build @('-iop', '-o', 'IopKernel.bin', '-base', '0', '-map', 'IopKernel.map') 'iop' @(Get-Content "$src\iop\files.txt")
     & $Compiler -q -elf 'OpSystem.elf' $OpSystem
     if ($LASTEXITCODE) { throw 'OpSystem did not compile' }
-    foreach ($module in 'Timemani', 'Sysclib', 'Threadman', 'Stdio', 'Sifman', 'Sifcmd', 'Ioman', 'Modload', 'Romdrv', 'Loadfile', 'Fileio') { & "$PSScriptRoot\module.ps1" -Source "$src\modules\$module.cds" -Out "$out\$($module.ToUpper()).irx" -Compiler $Compiler }
+    foreach ($module in 'Timemani', 'Sysclib', 'Threadman', 'Stdio', 'Sifman', 'Sifcmd', 'Ioman', 'Modload', 'Romdrv', 'Loadfile', 'Fileio', 'Sio2man', 'Padman', 'Mcman', 'Mcserv') { & "$PSScriptRoot\module.ps1" -Source "$src\modules\$module.cds" -Out "$out\$($module.ToUpper()).irx" -Compiler $Compiler }
     Build @('-o', $Rom, '-base', '0xBFC00000', '-size', '0x400000', '-map', 'Rom.map') 'reset' @('Reset')
     if ($Configuration -eq 'Release') { Remove-Item 'EeKernel.*', 'IopKernel.*', 'OpSystem.elf', '*.irx', 'Rom.map' }
 }

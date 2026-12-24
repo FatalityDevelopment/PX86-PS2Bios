@@ -222,6 +222,22 @@ RomDirectory:
     hexcode 0
     hexcode :Fileio.size
 
+    print "SIO2MAN"
+    hexcode 0
+    hexcode :Sio2man.size
+
+    print "PADMAN"
+    hexcode 0
+    hexcode :Padman.size
+
+    print "MCMAN"
+    hexcode 0
+    hexcode :Mcman.size
+
+    print "MCSERV"
+    hexcode 0
+    hexcode :Mcserv.size
+
     hexcode 0
     hexcode 0
     hexcode 0
@@ -254,3 +270,7 @@ resource %next Modload "MODLOAD.irx"
 resource %next Romdrv "ROMDRV.irx"
 resource %next Loadfile "LOADFILE.irx"
 resource %next Fileio "FILEIO.irx"
+resource %next Sio2man "SIO2MAN.irx"
+resource %next Padman "PADMAN.irx"
+resource %next Mcman "MCMAN.irx"
+resource %next Mcserv "MCSERV.irx"

@@ -105,7 +105,7 @@ fnc SetDefaultException(EE a0) \s0,s1                   // handler, or 0
     for (s1 = 1; s1 < 16; s1++)
     {
         call ExceptionPlace(s1)
-        if (v0 <> zero)
+        if (v0 != zero)
         {
             lw t1, :V.DefaultHandler(zero)
 
@@ -163,7 +163,7 @@ fnc RemoveException(EE a0, EE a1)                       // cause, handler
 fnc RemoveDefaultException(EE a0)                       // handler
 {
     lw t0, :V.DefaultHandler(zero)
-    if (t0 <> a0)
+    if (t0 != a0)
     {
         return -52
     }

@@ -180,6 +180,15 @@ RomDirectory:
 
     print "OPSYSTEM"
     hexcode :OpSystem.size
+
+    print "SYSCLIB"
+    hexcode 0
+    hexcode :Sysclib.size
+
+    print "STDIO"
+    hexcode 0
+    hexcode :Stdio.size
+
     hexcode 0
     hexcode 0
     hexcode 0
@@ -201,3 +210,5 @@ resource %next EeKernel "build/EeKernel.bin"
 resource %next IopKernel "build/IopKernel.bin"
 resource %next IopConf "src/reset/IopConf.txt"
 resource %next OpSystem "build/OpSystem.elf"
+resource %next Sysclib "build/SYSCLIB.irx"
+resource %next Stdio "build/STDIO.irx"

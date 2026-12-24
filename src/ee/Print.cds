@@ -43,7 +43,7 @@ fnc PrintNumber(EE a0, EE a1, EE a2) \s0                // value, base, digits a
     addiu a2, a2, -1
     slt t1, zero, a2
     or t1, t1, t0
-    if (t1 <> zero)
+    if (t1 != zero)
     {
         call PrintNumber(t0, a1, a2)
     }
@@ -99,7 +99,7 @@ fnc PrintFormatted(EE a0, EE a1, EE a2, EE a3) \s0,s1,s2,s3
 
         addiu t0, s3, -$30
         sltiu t1, t0, 10
-        if (t1 <> zero)
+        if (t1 != zero)
         {
             sll t1, s2, 3
             sll t2, s2, 1

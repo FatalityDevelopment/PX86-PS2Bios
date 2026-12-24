@@ -293,7 +293,7 @@ fnc StartThread(EE a0, EE a1) \s0,s1                    // id, arg
 
     s0 = v0
     lw t0, :Th.State(s0)
-    if (t0 <> $10)
+    if (t0 != $10)
     {
         return -1
     }
@@ -329,7 +329,7 @@ fnc DetachThread(EE a0) \s0                             // thread
     s0 = a0
     lw t0, :Th.State(s0)
     sltiu t1, t0, 3
-    if (t1 <> zero)
+    if (t1 != zero)
     {
         call RemoveReady(s0)
         return 0
@@ -423,7 +423,7 @@ fnc DeleteThread(EE a0) \s0                             // id
     }
 
     lw t0, :Th.State(v0)
-    if (t0 <> $10)
+    if (t0 != $10)
     {
         return -1
     }
@@ -464,7 +464,7 @@ fnc ChangeThreadPriority(EE a0, EE a1) \s0,s1,s2        // id, priority
 
     lw s2, :Th.Priority(s0)
     sltiu t1, t0, 3
-    if (t1 <> zero)
+    if (t1 != zero)
     {
         call RemoveReady(s0)
         sw s1, :Th.Priority(s0)
@@ -493,7 +493,7 @@ fnc RotateThreadReadyQueue(EE a0) \s0,s1                // priority
     lui t1, $8001
     addu t0, t0, t1
     lw s1, :K.Queues(t0)
-    if (s1 <> zero)
+    if (s1 != zero)
     {
         call RemoveReady(s1)
         call MakeReady(s1)
@@ -631,7 +631,7 @@ fnc SleepThread(void)
     lui t0, $8001
     lw t0, :K.Current(t0)
     lw t1, :Th.Wakeups(t0)
-    if (t1 <> zero)
+    if (t1 != zero)
     {
         addiu t1, t1, -1
         sw t1, :Th.Wakeups(t0)
@@ -703,7 +703,7 @@ fnc SuspendThread(EE a0) \s0,s1                         // id
     s0 = v0
     lw t0, :Th.State(s0)
     sltiu t1, t0, 3
-    if (t1 <> zero)
+    if (t1 != zero)
     {
         call RemoveReady(s0)
         addiu t0, zero, 8
@@ -773,7 +773,7 @@ fnc SetupThread(EE a0, EE a1, EE a2, EE a3) \s0         // gp, stack, size, args
     sw a1, :Th.Stack(s0)
     sw a2, :Th.StackSize(s0)
     sw a1, :K.StackBase(t9)
-    if (a3 <> zero)                         // args: argc, argv[16], text
+    if (a3 != zero)                         // args: argc, argv[16], text
     {
         setreg t1, $80010900
         lw t2, $0(t1)
@@ -787,7 +787,7 @@ fnc SetupThread(EE a0, EE a1, EE a2, EE a3) \s0         // gp, stack, size, args
             addu t7, a3, t4
             sw zero, $4(t7)
             slt t8, t3, t2
-            if (t8 <> zero)
+            if (t8 != zero)
             {
                 addu t6, t6, a3
                 sw t6, $4(t7)

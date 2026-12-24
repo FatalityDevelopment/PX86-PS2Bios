@@ -123,7 +123,7 @@ Interrupt:
         if (t0 == zero)
         {
             lw t1, :K.Resched(s1)
-            if (t1 <> zero)
+            if (t1 != zero)
             {
                 call Reschedule()
             }

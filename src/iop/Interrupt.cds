@@ -22,7 +22,7 @@ fnc RegisterIrq(EE a0, EE a1, EE a2, EE a3)             // number, mode, functio
 
     sll t0, a0, 3
     lw t1, :V.Irq(t0)
-    if (t1 <> zero)
+    if (t1 != zero)
     {
         return -104
     }
@@ -98,14 +98,14 @@ fnc EnableIrq(EE a0) \s0
 
     lw t2, $0(t0)
     andi t3, a0, $e0
-    if (t3 <> zero)
+    if (t3 != zero)
     {
         setreg t3, $00ffffff                // the flag bits clear when written as 1
         and t2, t2, t3
         or t2, t2, t1
         sw t2, $0(t0)
         andi t3, a0, $300                   // also at tags with an interrupt flag: bit = channel
-        if (t3 <> zero)
+        if (t3 != zero)
         {
             andi t3, a0, $1f
             sltiu t4, t3, 8
@@ -162,7 +162,7 @@ fnc DisableIrq(EE a0, EE a1) \s0,s1,s2
     if (t3 == zero)
     {
         call IntOn(s0)
-        if (s1 <> zero)
+        if (s1 != zero)
         {
             addiu t0, zero, -103
             sw t0, $0(s1)
@@ -180,7 +180,7 @@ fnc DisableIrq(EE a0, EE a1) \s0,s1,s2
     }
 
     sw t2, $0(t0)
-    if (s1 <> zero)
+    if (s1 != zero)
     {
         sw s2, $0(s1)
     }
@@ -348,7 +348,7 @@ fnc DispatchDma(EE a0, EE a1) \s0,s1,s2                 // register, first inter
         addiu t1, s2, 24
         srlv t1, t0, t1
         andi t1, t1, 1
-        if (t1 <> zero)
+        if (t1 != zero)
         {
             setreg t1, $00ffffff
             and t0, t0, t1
@@ -402,7 +402,7 @@ fnc OnVblank(EE a0) \s0,s1                              // 0 start, 1 end
 {
     s1 = a0
     lw t0, :V.VblankEvent(zero)
-    if (t0 <> zero)
+    if (t0 != zero)
     {
         addiu t1, a0, 1
         call EventCall(7, t0, t1)           // wake the waiting threads, then lower the bits again
@@ -413,7 +413,7 @@ fnc OnVblank(EE a0) \s0,s1                              // 0 start, 1 end
     for (s0 = 0; s0 < 256; s0 += 16)
     {
         lw t0, :V.Vblank(s0)
-        if (t0 <> zero)
+        if (t0 != zero)
         {
             lw t1, $5404(s0)
             if (t1 == s1)

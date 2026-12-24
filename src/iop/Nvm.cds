@@ -71,7 +71,7 @@ fnc CdCommand(EE a0, EE a1, EE a2, EE a3)               // number, parameters, c
         lbu t2, $18(t0)
 
     CdCommand.send:
-        while (a2 <> zero)
+        while (a2 != zero)
         {
             lbu t1, $0(a1)
             sb t1, $17(t0)
@@ -123,14 +123,14 @@ fnc InitNvm(void)
 fnc IlinkIdBlank(void)
 {
     call CdCommand($12, 0, 0, :V.CdResult)
-    if (v0 <> 9)
+    if (v0 != 9)
     {
         return 0
     }
 
     addiu t0, zero, :V.CdResult
     lbu t1, $0(t0)
-    if (t1 <> zero)                         // the controller refused
+    if (t1 != zero)                         // the controller refused
     {
         return 0
     }
@@ -139,7 +139,7 @@ fnc IlinkIdBlank(void)
     lwl t1, $4(t0)
     lwr t2, $5(t0)
     lwl t2, $8(t0)
-    if (t1 <> t2)
+    if (t1 != t2)
     {
         return 0
     }
@@ -182,13 +182,13 @@ fnc InitSettings(void) \s0
     addiu t0, zero, :V.CdResult
     lb t1, $2(t0)
     slt t1, t1, zero
-    if (t1 <> zero)                         // already set up
+    if (t1 != zero)                         // already set up
     {
         s0 = 0
     }
 
     call CdCommand($43, 0, 0, :V.CdResult)
-    if (s0 <> 16)
+    if (s0 != 16)
     {
         return 0
     }
@@ -207,7 +207,7 @@ fnc InitSettings(void) \s0
 fnc InitRegion(void)
 {
     call CdCommand($36, 0, 0, :V.CdResult)
-    if (v0 <> 15)
+    if (v0 != 15)
     {
         return 0
     }
@@ -216,7 +216,7 @@ fnc InitRegion(void)
     lbu t1, $0(t0)
     lbu t2, $3(t0)
     or t1, t1, t2
-    if (t1 <> zero)
+    if (t1 != zero)
     {
         return 0
     }

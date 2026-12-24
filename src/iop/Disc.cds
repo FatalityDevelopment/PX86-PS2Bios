@@ -48,7 +48,7 @@ fnc DiscReady(void)
 
     addiu t1, t1, -$12
     sltiu t1, t1, 2
-    if (t1 <> zero)                         // CD
+    if (t1 != zero)                         // CD
     {
         addiu v0, zero, 2048
     }
@@ -90,7 +90,7 @@ fnc ReadSectors(EE a0, EE a1)                           // first sector, count
     addiu t3, zero, 16
     addiu t4, zero, 6                       // read CD
     addiu t5, zero, 5                       // speed
-    if (t9 <> 2048)
+    if (t9 != 2048)
     {
         addiu t2, zero, 12                  // DVD: 43 blocks of 12 words
         addiu t3, zero, 43
@@ -168,7 +168,7 @@ fnc SectorData(EE a0)                                   // number in V.Disc
     mflo t1
     lw v0, :V.Disc(zero)
     addu v0, v0, t1
-    if (t0 <> 2048)
+    if (t0 != 2048)
     {
         addiu v0, v0, 12
     }
@@ -187,7 +187,7 @@ fnc ReadDisc(EE a0, EE a1, EE a2) \s0,s1,s2,s3,s4       // first sector, count, 
     {
         addiu s3, zero, 16
         slt t0, s1, s3
-        if (t0 <> zero)
+        if (t0 != zero)
         {
             s3 = s1
         }
@@ -323,7 +323,7 @@ fnc FindEntry(EE a0, EE a1, EE a2) \s0,s1,s2,s3,s4      // directory's sector, s
 
             addiu a0, s3, $21
             call SameName(a0, a1, s2)
-            if (v0 <> zero)
+            if (v0 != zero)
             {
                 lwr v0, $2(s3)
                 lwl v0, $5(s3)
@@ -359,7 +359,7 @@ fnc ReadVolume(void) \s0
 
     call SectorData(0)
     lw t0, $0(v0)
-    if (t0 <> $30444301)                    // 1, "CD0"
+    if (t0 != $30444301)                    // 1, "CD0"
     {
         return 0
     }
@@ -542,7 +542,7 @@ fnc LoadImage(void) \s0,s1
 
     lwr t0, $0(s0)
     lwl t0, $3(s0)
-    if (t0 <> $6f726463)                    // "cdro"
+    if (t0 != $6f726463)                    // "cdro"
     {
         goto :LoadImage.any
     }
@@ -611,7 +611,7 @@ fnc BootModules(void) \s0
     lw a0, :V.Disc(zero)
     call FreeMemory(a0)
     call LoadModules(s0)
-    if (s0 <> zero)
+    if (s0 != zero)
     {
         call FreeMemory(s0)
     }

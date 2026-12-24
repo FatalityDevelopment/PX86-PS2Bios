@@ -100,7 +100,7 @@ fnc LoadRomElf(EE a0) \s0,s1,s2,s3                      // name
 
     s0 = v0
     lw t0, $0(s0)
-    if (t0 <> $464c457f)                    // "\x7fELF"
+    if (t0 != $464c457f)                    // "\x7fELF"
     {
         return 0
     }
@@ -108,7 +108,7 @@ fnc LoadRomElf(EE a0) \s0,s1,s2,s3                      // name
     lw t0, $1c(s0)
     addu s1, s0, t0                         // program headers
     lhu s2, $2c(s0)
-    while (s2 <> zero)
+    while (s2 != zero)
     {
         lw t0, $0(s1)
         if (t0 == 1)
@@ -120,7 +120,7 @@ fnc LoadRomElf(EE a0) \s0,s1,s2,s3                      // name
             lw s3, $14(s1)
             subu s3, s3, a2
             call CopyBytes(a0, a1, a2)
-            while (s3 <> zero)              // a0 is now the end of the copied part
+            while (s3 != zero)              // a0 is now the end of the copied part
             {
                 sb zero, $0(a0)
                 addiu a0, a0, 1
@@ -291,7 +291,7 @@ fnc LoadExecPS2(EE a0, EE a1, EE a2) \s0,s1,s2          // path, argc, argv
     {
         addiu a0, s0, 5
         call LoadRomElf(a0)
-        if (v0 <> zero)
+        if (v0 != zero)
         {
             daddu a0, v0, zero
             call ExecPS2(a0, 0, s1, s2)

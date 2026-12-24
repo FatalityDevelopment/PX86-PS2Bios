@@ -13,6 +13,7 @@ Build @('-o', "$out\EeKernel.bin", '-base', '0x80000000', '-map', "$out\EeKernel
 Build @('-iop', '-o', "$out\IopKernel.bin", '-base', '0', '-map', "$out\IopKernel.map") 'iop' @(Get-Content "$src\iop\files.txt")
 & $Compiler -q -elf "$out\OpSystem.elf" $OpSystem
 if ($LASTEXITCODE) { Pop-Location; throw 'OpSystem did not compile' }
+foreach ($module in 'Sysclib', 'Stdio') { & "$PSScriptRoot\module.ps1" -Source "$src\modules\$module.cds" -Out "$out\$($module.ToUpper()).irx" -Compiler $Compiler }
 Build @('-o', "$out\$Rom", '-base', '0xBFC00000', '-size', '0x400000', '-map', "$out\Rom.map") 'reset' @('Reset')
 Pop-Location
-Get-Item "$out\*.bin", "$out\*.elf" | ForEach-Object { '{0,-20} {1,8} bytes' -f $_.Name, $_.Length }
+Get-Item "$out\*.bin", "$out\*.elf", "$out\*.irx" | ForEach-Object { '{0,-20} {1,8} bytes' -f $_.Name, $_.Length }

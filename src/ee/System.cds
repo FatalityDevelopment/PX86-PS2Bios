@@ -56,7 +56,7 @@ fnc InitHardware(void)
 fnc ResetEE(EE a0)                                      // parts
 {
     andi t0, a0, 1
-    if (t0 <> zero)                         // stop every channel except the two SIF ones
+    if (t0 != zero)                         // stop every channel except the two SIF ones
     {
         setreg t1, $b0008000
         sw zero, $0(t1)
@@ -70,28 +70,28 @@ fnc ResetEE(EE a0)                                      // parts
 
     addiu t2, zero, 1
     andi t0, a0, 4
-    if (t0 <> zero)
+    if (t0 != zero)
     {
         setreg t1, $b0003c10
         sw t2, $0(t1)
     }
 
     andi t0, a0, 8
-    if (t0 <> zero)
+    if (t0 != zero)
     {
         setreg t1, $b0003000
         sw t2, $0(t1)
     }
 
     andi t0, a0, $20
-    if (t0 <> zero)
+    if (t0 != zero)
     {
         setreg t1, $b0003810
         sw t2, $0(t1)
     }
 
     andi t0, a0, $40
-    if (t0 <> zero)
+    if (t0 != zero)
     {
         setreg t1, $b0002010
         lui t2, $4000
@@ -99,17 +99,17 @@ fnc ResetEE(EE a0)                                      // parts
     }
 
     andi t0, a0, $12
-    if (t0 <> zero)                         // VU0 and VU1 reset bits
+    if (t0 != zero)                         // VU0 and VU1 reset bits
     {
         daddu t1, zero, zero
         andi t0, a0, $10
-        if (t0 <> zero)
+        if (t0 != zero)
         {
             ori t1, t1, 2
         }
 
         andi t0, a0, 2
-        if (t0 <> zero)
+        if (t0 != zero)
         {
             ori t1, t1, $200
         }
@@ -336,7 +336,7 @@ fnc ProbeTlbEntry(EE a0, EE a1, EE a2, EE a3)           // high, mask, low0, low
 fnc ExpandScratchPad(EE a0) \s0
 {
     andi t0, a0, $fff
-    if (t0 <> zero)
+    if (t0 != zero)
     {
         return -1
     }
@@ -496,7 +496,7 @@ fnc SetOsdConfig2(EE a0, EE a1, EE a2)                  // config, size, offset
     addu t0, t0, a2
     addu t1, a1, a2
     sltiu t1, t1, 129
-    if (t1 <> zero)
+    if (t1 != zero)
     {
         daddu t2, a0, zero
         daddu t3, a1, zero
@@ -512,7 +512,7 @@ fnc GetOsdConfig2(EE a0, EE a1, EE a2)                  // config, size, offset
     addu t0, t0, a2
     addu t1, a1, a2
     sltiu t1, t1, 129
-    if (t1 <> zero)
+    if (t1 != zero)
     {
         daddu t3, a1, zero
         call CopyBytes(a0, t0, t3)
@@ -590,7 +590,7 @@ fnc GetSyscall(EE a0)                                   // number
 fnc CopyBytes(EE a0, EE a1, EE a2)                      // to, from, count
 {
     daddu v0, a0, zero
-    while (a2 <> zero)
+    while (a2 != zero)
     {
         lbu t9, $0(a1)
         sb t9, $0(a0)

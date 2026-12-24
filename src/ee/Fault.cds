@@ -112,7 +112,7 @@ fnc SetTlbHandler(EE a0, EE a1)                         // code, func
 {
     addiu t0, a0, -1
     sltiu t0, t0, 3
-    if (t0 <> zero)
+    if (t0 != zero)
     {
         sll t0, a0, 2
         lui t1, $8001
@@ -129,9 +129,9 @@ fnc SetCommonHandler(EE a0, EE a1)                      // code, func
 {
     addiu t0, a0, -4
     sltiu t0, t0, 12
-    if (t0 <> zero)
+    if (t0 != zero)
     {
-        if (a0 <> 8)
+        if (a0 != 8)
         {
             sll t0, a0, 2
             lui t1, $8001

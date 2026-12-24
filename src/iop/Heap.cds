@@ -28,7 +28,7 @@ fnc NewHeapBlock(EE a0, EE a1) \s0,s1
     srl a0, a1, 1
     andi a0, a0, 1
     call AllocMemory(a0, s0, 0)
-    if (v0 <> zero)
+    if (v0 != zero)
     {
         sw zero, $0(v0)
         sw s0, $4(v0)
@@ -47,12 +47,12 @@ fnc NewHeapBlock(EE a0, EE a1) \s0,s1
 fnc DeleteHeap(EE a0) \s0
 {
     lw t0, $c(a0)
-    if (t0 <> $50414548)
+    if (t0 != $50414548)
     {
         return 0
     }
 
-    while (a0 <> zero)
+    while (a0 != zero)
     {
         lw s0, $0(a0)
         sw zero, $c(a0)
@@ -73,7 +73,7 @@ fnc HeapAlloc(EE a0, EE a1) \s0,s1,s2
     srl a1, a1, 3
     sll s1, a1, 3
     lw t0, $c(s0)
-    if (t0 <> $50414548)
+    if (t0 != $50414548)
     {
         return 0
     }
@@ -132,7 +132,7 @@ fnc HeapAlloc(EE a0, EE a1) \s0,s1,s2
         nop
 
     lw t0, $0(s2)
-    if (t0 <> zero)
+    if (t0 != zero)
     {
         s2 = t0
         goto :HeapAlloc.block
@@ -150,7 +150,7 @@ fnc HeapAlloc(EE a0, EE a1) \s0,s1,s2
     sll a0, a0, 8
     lw t0, $4(s0)
     sltu t1, a0, t0
-    if (t1 <> zero)
+    if (t1 != zero)
     {
         a0 = t0
     }
@@ -169,15 +169,15 @@ fnc HeapAlloc(EE a0, EE a1) \s0,s1,s2
 //------------------------------------------------------------------------------
 fnc HeapFree(EE a0, EE a1)
 {
-    while (a0 <> zero)
+    while (a0 != zero)
     {
         lw t0, $4(a0)
         subu t1, a1, a0
         sltu t1, t1, t0
-        if (t1 <> zero)
+        if (t1 != zero)
         {
             lw t0, -$4(a1)
-            if (t0 <> 1)
+            if (t0 != 1)
             {
                 return -4
             }
@@ -197,7 +197,7 @@ fnc HeapFree(EE a0, EE a1)
 fnc HeapFreeSize(EE a0)
 {
     addu v0, zero, zero
-    while (a0 <> zero)
+    while (a0 != zero)
     {
         lw t1, $4(a0)
         addu t1, a0, t1

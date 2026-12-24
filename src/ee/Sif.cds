@@ -63,14 +63,14 @@ fnc SifSetDma(EE a0, EE a1) \s0,s1,s2,s3                // transfers, count
         sll t4, t4, 3
         srl t4, t4, 3
         andi t6, t5, 4
-        if (t6 <> zero)
+        if (t6 != zero)
         {
             lui t6, $4000
             or t4, t4, t6
         }
 
         andi t6, t5, $40
-        if (t6 <> zero)
+        if (t6 != zero)
         {
             lui t6, $8000
             or t4, t4, t6
@@ -135,7 +135,7 @@ fnc SifPump(void)
     setreg t0, $b000c400
     lw t1, $0(t0)
     andi t1, t1, $100
-    if (t1 <> zero)
+    if (t1 != zero)
     {
         return 0
     }

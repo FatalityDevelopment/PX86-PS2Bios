@@ -21,18 +21,27 @@ ROM file names have at most 9 characters, so `OpSystem.elf` is stored as `OPSYST
 | `src/reset` | reset vector, ROM directory and file list |
 | `src/ee` | EE kernel: threads, semaphores, interrupts, alarms, SIF, TLB, program loading |
 | `src/iop` | IOP kernel: sysmem, loadcore, intrman, dmacman, heaplib, vblank, secrman, excepman; NVM setup |
+| `src/modules` | IOP modules in ROM: `SYSCLIB` (memory, text, numbers, printf) and `STDIO` |
 | `src/opsystem` | the program that runs after boot |
 
 ## Starting discs
 
 - The EE cannot reach the drive, so OpSystem asks the IOP kernel to find and read files (`DiscService` in `src/iop/Disc.cds`).
   Requests and answers travel over the SIF's DMA channels.
-- Games expect the IOP libraries for threads, files, SIF and CD/DVD to be running already. This ROM has none of its own
-  yet, so it loads them from the first update image (`IOPRP*.IMG` or `DNAS*.IMG`) on the disc, at run time. The ROM file holds no Sony modules.
+- Games expect the IOP libraries for threads, files, SIF and CD/DVD to be running already. Of these the ROM only has
+  `SYSCLIB` and `STDIO` so far, so it loads the rest from the first update image (`IOPRP*.IMG` or `DNAS*.IMG`) on the
+  disc, at run time. The ROM file holds no Sony modules.
 - `src/reset/IopConf.txt` gives the modules and their order. Each comes from the image, or else from ROM if it is there.
 - When a game restarts the IOP (`rom0:UDNL cdrom0:\...\IOPRP300.IMG;1`), the IOP kernel starts again with that image.
 - `LoadExecPS2()` of a program on the disc goes through OpSystem too; the program gets its path and arguments.
   `Exit()` starts the disc again.
+
+## IOP modules
+
+Modules are relocatable: they have no address of their own, and the loader in `src/iop/Loader.cds` (or a game's own
+MODLOAD) patches them for the place they get. `module.ps1` makes these IRX files. It compiles a module at two addresses;
+the words that differ hold addresses, and they become the relocation table. A module's source has no `address` line,
+starts at the label `Start`, and has its name and version at `ModuleId`. Imported functions are called with `jal`.
 
 ## Console ID and settings
 

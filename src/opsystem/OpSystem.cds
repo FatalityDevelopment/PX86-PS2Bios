@@ -69,7 +69,7 @@ fnc Main(void) \s0,s1
 
     Main.path:
 
-    if (t1 <> $6f726463)                    // "cdro": LoadExecPS2() of a program on the disc
+    if (t1 != $6f726463)                    // "cdro": LoadExecPS2() of a program on the disc
     {
         call ReadBootPath()
         if (v0 == zero)
@@ -231,7 +231,7 @@ fnc ConnectDisc(void) \s0
     call WaitForIop()
     lui t0, 2                               // commands are up: modules are running
     and t0, t0, v0
-    if (t0 <> zero)
+    if (t0 != zero)
     {
         call GetSifReg(2)                   // where they take commands
         s0 = v0
@@ -468,7 +468,7 @@ fnc LoadProgram(EE a0) \s0,s1,s2                        // path
     call Copy(a0, a1, 2048)
     setreg t0, :Header
     lw t1, $0(t0)
-    if (t1 <> $464c457f)                    // "\x7fELF"
+    if (t1 != $464c457f)                    // "\x7fELF"
     {
         return 0
     }
@@ -476,7 +476,7 @@ fnc LoadProgram(EE a0) \s0,s1,s2                        // path
     lw t1, $1c(t0)
     addu s1, t0, t1                         // program headers
     lhu s2, $2c(t0)
-    while (s2 <> zero)
+    while (s2 != zero)
     {
         lw t0, $0(s1)
         if (t0 == 1)
@@ -514,7 +514,7 @@ fnc LoadSegment(EE a0, EE a1) \s0,s1,s2,s3,s4,s5,s6     // file's first sector, 
     lw s2, $8(s6)
     lui t0, $0010
     sltu t0, s2, t0
-    if (t0 <> zero)                         // this program and the kernel are there
+    if (t0 != zero)                         // this program and the kernel are there
     {
         return 0
     }
@@ -524,7 +524,7 @@ fnc LoadSegment(EE a0, EE a1) \s0,s1,s2,s3,s4,s5,s6     // file's first sector, 
     addu s0, a0, t1                         // next sector
     andi s1, t0, 2047                       // bytes to skip in it
     lw s3, $10(s6)                          // bytes left
-    while (s3 <> zero)
+    while (s3 != zero)
     {
         addu t0, s1, s3
         addiu t0, t0, 2047
@@ -544,7 +544,7 @@ fnc LoadSegment(EE a0, EE a1) \s0,s1,s2,s3,s4,s5,s6     // file's first sector, 
         sll s5, s4, 11
         subu s5, s5, s1                     // bytes that came
         sltu t0, s3, s5
-        if (t0 <> zero)
+        if (t0 != zero)
         {
             s5 = s3
         }
@@ -577,7 +577,7 @@ fnc Copy(EE a0, EE a1, EE a2)                           // to, from, bytes
     {
         srl t0, a2, 4
         andi a2, a2, 15
-        while (t0 <> zero)
+        while (t0 != zero)
         {
             lq t1, $0(a1)
             addiu a1, a1, $10
@@ -587,7 +587,7 @@ fnc Copy(EE a0, EE a1, EE a2)                           // to, from, bytes
         }
     }
 
-    while (a2 <> zero)
+    while (a2 != zero)
     {
         lbu t1, $0(a1)
         addiu a1, a1, 1
@@ -601,7 +601,7 @@ fnc Copy(EE a0, EE a1, EE a2)                           // to, from, bytes
 //------------------------------------------------------------------------------
 fnc Clear(EE a0, EE a1)                                 // address, bytes
 {
-    while (a1 <> zero)
+    while (a1 != zero)
     {
         andi t0, a0, 15
         sltiu t1, a1, 16

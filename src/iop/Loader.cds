@@ -27,7 +27,7 @@ fnc SysmemData(void)
 fnc RegisterLibrary(EE a0) \s0,s1
 {
     lw t0, $0(a0)
-    if (t0 <> $41c00000)
+    if (t0 != $41c00000)
     {
         return -214
     }
@@ -38,7 +38,7 @@ fnc RegisterLibrary(EE a0) \s0,s1
     sw a0, :V.Core(zero)
     lw s0, :V.Pending(zero)                 // retry the imports that wait for a library
     sw zero, :V.Pending(zero)
-    while (s0 <> zero)
+    while (s0 != zero)
     {
         lw s1, $4(s0)
         call LinkOne(s0)
@@ -79,7 +79,7 @@ fnc RegisterManualLibrary(EE a0)
 fnc ReleaseLibrary(EE a0)
 {
     lw t0, $4(a0)
-    if (t0 <> zero)
+    if (t0 != zero)
     {
         return -215                         // still in use
     }
@@ -119,7 +119,7 @@ fnc FindLibrary(EE a0)
     lw t1, $10(a0)
     lbu t2, $9(a0)                          // major version
     lw v0, :V.Core(zero)
-    while (v0 <> zero)
+    while (v0 != zero)
     {
         lw t3, $c(v0)
         bne t3, t0, :FindLibrary.next
@@ -145,7 +145,7 @@ fnc FindLibrary(EE a0)
 fnc QueryLibrary(EE a0)
 {
     call FindLibrary(a0)
-    if (v0 <> zero)
+    if (v0 != zero)
     {
         addiu v0, v0, $14
     }
@@ -220,7 +220,7 @@ fnc LinkTable(EE a0, EE a1)
         lhu t4, $4(a0)
         setreg t6, :Nothing
         sltu t5, t4, t2
-        if (t5 <> zero)
+        if (t5 != zero)
         {
             sll t5, t4, 2
             addu t5, t5, t1
@@ -267,7 +267,7 @@ fnc UnlinkLibraries(EE a0, EE a1) \s0
     UnlinkLibraries.imports:
     call UnlinkList(a0, a1, :V.Pending)
     lw s0, :V.Core(zero)
-    while (s0 <> zero)
+    while (s0 != zero)
     {
         addiu a2, s0, 4
         call UnlinkList(a0, a1, a2)
@@ -449,7 +449,7 @@ fnc ReleaseModule(EE a0)
 fnc FindModule(EE a0)
 {
     lw v0, :V.ModuleList(zero)
-    while (v0 <> zero)
+    while (v0 != zero)
     {
         lw t0, :Mod.Text(v0)
         lw t1, :Mod.TextSize(v0)
@@ -459,7 +459,7 @@ fnc FindModule(EE a0)
         addu t1, t1, t2
         subu t0, a0, t0
         sltu t0, t0, t1
-        if (t0 <> zero)
+        if (t0 != zero)
         {
             break
         }
@@ -481,7 +481,7 @@ fnc FindModule(EE a0)
 fnc ProbeExecutable(EE a0, EE a1)
 {
     lw t0, $0(a0)
-    if (t0 <> $464c457f)
+    if (t0 != $464c457f)
     {
         return -201
     }
@@ -489,7 +489,7 @@ fnc ProbeExecutable(EE a0, EE a1)
     lw t0, $1c(a0)
     addu t0, a0, t0                         // program headers
     lw t1, $0(t0)
-    if (t1 <> $70000080)
+    if (t1 != $70000080)
     {
         return -201
     }
@@ -577,7 +577,7 @@ fnc LoadExecutable(EE a0, EE a1) \s0,s1,s2,s3,s4
                     addu a0, s0, t0
                     lw a1, $14(s3)
                     call Relocate(a0, a1, s2)
-                    if (v0 <> zero)
+                    if (v0 != zero)
                     {
                         return v0
                     }
@@ -594,7 +594,7 @@ fnc LoadExecutable(EE a0, EE a1) \s0,s1,s2,s3,s4
             addu t0, t0, s2
             sw t0, :File.Gp(s1)
             lw t0, :File.Id(s1)
-            if (t0 <> -1)
+            if (t0 != -1)
             {
                 addu t0, t0, s2
                 sw t0, :File.Id(s1)
@@ -609,9 +609,9 @@ fnc LoadExecutable(EE a0, EE a1) \s0,s1,s2,s3,s4
         sw zero, :Mod.Id(t0)
 
         lw t1, :File.Id(s1)
-        if (t1 <> -1)
+        if (t1 != -1)
         {
-            if (t1 <> zero)
+            if (t1 != zero)
             {
                 lw t2, $0(t1)
                 sw t2, :Mod.Name(t0)
@@ -688,7 +688,7 @@ fnc Relocate(EE a0, EE a1, EE a2)
             sll t2, t2, 16
             or t2, t2, t4
             sw t2, $0(t0)
-            while (t9 <> zero)
+            while (t9 != zero)
             {
                 addiu t9, t9, -4
                 lw t0, :V.HighHalves(t9)
@@ -723,7 +723,7 @@ fnc LoadModule(EE a0) \s0,s1,s2
 {
     s0 = a0
     call ProbeExecutable(s0, :V.File)
-    if (v0 <> 4)
+    if (v0 != 4)
     {
         return -201
     }
@@ -739,7 +739,7 @@ fnc LoadModule(EE a0) \s0,s1,s2
     addiu s1, v0, $30
     sw s1, $560c(zero)                      // V.File + File.Text
     call LoadExecutable(s0, :V.File)
-    if (v0 <> zero)
+    if (v0 != zero)
     {
         return v0
     }
@@ -747,7 +747,7 @@ fnc LoadModule(EE a0) \s0,s1,s2
     addiu s2, s1, -$30
     lw a1, :Mod.TextSize(s2)
     call LinkLibraries(s1, a1)
-    if (v0 <> zero)
+    if (v0 != zero)
     {
         return v0
     }
@@ -772,7 +772,7 @@ fnc LoadModule(EE a0) \s0,s1,s2
 
     srl a0, v0, 2
     sll a0, a0, 2
-    if (a0 <> zero)
+    if (a0 != zero)
     {
         lw gp, :Mod.Gp(s2)
         call AddCallback(a0, 2, 0)
@@ -840,7 +840,7 @@ fnc LoadModules(EE a0) \s0,s1,s2,s3                     // image or 0
             }
 
             addu v0, zero, zero
-            if (s3 <> zero)
+            if (s3 != zero)
             {
                 call FindFile(:V.Name, s3, s3)
             }
@@ -857,13 +857,13 @@ fnc LoadModules(EE a0) \s0,s1,s2,s3                     // image or 0
             }
 
             s2 = -1
-            if (v0 <> zero)
+            if (v0 != zero)
             {
                 call LoadModule(v0)
                 s2 = v0
             }
 
-            if (s2 <> zero)
+            if (s2 != zero)
             {
                 call Print(:Text.NoModule)
                 call Print(:V.Name)
@@ -958,7 +958,7 @@ fnc AddCallback(EE a0, EE a1, EE a2) \s0
         jalr t0
         addu a1, zero, zero
 
-        if (s0 <> zero)
+        if (s0 != zero)
         {
             sw v0, $0(s0)
         }

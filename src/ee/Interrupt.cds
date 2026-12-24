@@ -17,7 +17,7 @@ fnc DispatchInterrupts(void) \s0,s1,s2
     mfc0 t0, status
     and s0, s0, t0
     andi t0, s0, $400                       // INTC
-    if (t0 <> zero)
+    if (t0 != zero)
     {
         setreg t0, $b000f000
         lw s1, $0(t0)
@@ -27,7 +27,7 @@ fnc DispatchInterrupts(void) \s0,s1,s2
         {
             srlv t0, s1, s2
             andi t0, t0, 1
-            if (t0 <> zero)
+            if (t0 != zero)
             {
                 addiu t0, zero, 1
                 sllv t0, t0, s2
@@ -63,7 +63,7 @@ fnc DispatchInterrupts(void) \s0,s1,s2
     }
 
     andi t0, s0, $800                       // DMAC
-    if (t0 <> zero)
+    if (t0 != zero)
     {
         setreg t0, $b000e010
         lw t1, $0(t0)
@@ -73,7 +73,7 @@ fnc DispatchInterrupts(void) \s0,s1,s2
         {
             srlv t0, s1, s2
             andi t0, t0, 1
-            if (t0 <> zero)
+            if (t0 != zero)
             {
                 addiu t0, zero, 1
                 sllv t0, t0, s2
@@ -95,12 +95,12 @@ fnc DispatchInterrupts(void) \s0,s1,s2
 
     srl t0, s0, 15                          // processor timer
     andi t0, t0, 1
-    if (t0 <> zero)
+    if (t0 != zero)
     {
         mtc0 zero, compare                  // acknowledges; it fires again when the count wraps
         lui t0, $8001
         lw t0, :K.TimerHandler(t0)
-        if (t0 <> zero)
+        if (t0 != zero)
         {
             jalr t0
             nop
@@ -116,11 +116,11 @@ fnc RunHandlers(EE a0, EE a1) \s0,s1,s2                 // list, cause
 {
     s1 = a1
     lw s0, $0(a0)
-    while (s0 <> zero)
+    while (s0 != zero)
     {
         lw s2, :Hnd.Next(s0)                // the handler may remove itself
         lw t0, :Hnd.Enabled(s0)
-        if (t0 <> zero)
+        if (t0 != zero)
         {
             lw t0, :Hnd.Func(s0)
             lw gp, :Hnd.Gp(s0)
@@ -182,7 +182,7 @@ fnc AddHandler(EE a0, EE a1, EE a2, EE a3)              // list, func, next, arg
             return v0
         }
 
-        while (t2 <> zero)                  // Hnd.Next is the first field, so a node works as a list head
+        while (t2 != zero)                  // Hnd.Next is the first field, so a node works as a list head
         {
             daddu a0, t2, zero
             lw t2, $0(a0)
@@ -338,7 +338,7 @@ fnc EnableIntc(EE a0)                                   // cause
     sllv t1, t1, a0
     lw t2, $0(t0)
     and t2, t2, t1
-    if (t2 <> zero)
+    if (t2 != zero)
     {
         return 0
     }
@@ -374,7 +374,7 @@ fnc EnableDmac(EE a0)                                   // channel
     sllv t1, t1, a0
     lw t2, $0(t0)
     and t2, t2, t1
-    if (t2 <> zero)
+    if (t2 != zero)
     {
         return 0
     }
@@ -427,7 +427,7 @@ fnc VerticalSync(void)
 {
     lui t0, $8001
     lw t1, :K.VsyncFlag(t0)
-    if (t1 <> zero)
+    if (t1 != zero)
     {
         addiu t2, zero, 1
         sw t2, $0(t1)
@@ -435,7 +435,7 @@ fnc VerticalSync(void)
     }
 
     lw t1, :K.VsyncCsr(t0)
-    if (t1 <> zero)
+    if (t1 != zero)
     {
         setreg t2, $b2001000
         ld t2, $0(t2)
@@ -526,7 +526,7 @@ fnc ProgramAlarm(void)
 
     ProgramAlarm.next:
         lw t5, :Alarm.Used(t2)
-        if (t5 <> zero)
+        if (t5 != zero)
         {
             lw t5, :Alarm.Start(t2)
             subu t5, t1, t5
@@ -534,13 +534,13 @@ fnc ProgramAlarm(void)
             lw t6, :Alarm.Time(t2)
             subu t5, t6, t5
             slti t6, t5, 2
-            if (t6 <> zero)
+            if (t6 != zero)
             {
                 addiu t5, zero, 2           // due now: a compare value in the past would be missed
             }
 
             slt t6, t5, t4
-            if (t6 <> zero)
+            if (t6 != zero)
             {
                 daddu t4, t5, zero
             }
@@ -550,7 +550,7 @@ fnc ProgramAlarm(void)
         addiu t2, t2, $20
 
     srl t5, t4, 16
-    if (t5 <> zero)
+    if (t5 != zero)
     {
         addiu t5, zero, $c83                // count, no interrupt
         sw t5, $10(t0)
@@ -575,7 +575,7 @@ fnc RunAlarms(void) \s0,s1
         setreg s0, $80012800
         addu s0, s0, t0
         lw t0, :Alarm.Used(s0)
-        if (t0 <> zero)
+        if (t0 != zero)
         {
             setreg t0, $b0001800
             lw t0, $0(t0)
@@ -653,7 +653,7 @@ fnc AddSbusHandler(EE a0, EE a1) \s0                    // cause, func
     lui t1, $8001
     addu t0, t0, t1
     lw t1, :K.SbusHandlers(t0)
-    if (t1 <> zero)
+    if (t1 != zero)
     {
         return -1
     }
@@ -699,14 +699,14 @@ fnc RunSbusHandlers(void) \s0,s1
         lui t1, $8001
         addu t0, t0, t1
         lw s0, :K.SbusHandlers(t0)
-        if (s0 <> zero)
+        if (s0 != zero)
         {
             setreg t0, $b000f230
             lw t1, $0(t0)
             addiu t2, zero, 1
             sllv t2, t2, s1
             and t1, t1, t2
-            if (t1 <> zero)
+            if (t1 != zero)
             {
                 sw t2, $0(t0)               // clears it
                 jalr s0
@@ -732,7 +732,7 @@ fnc RunPgifHandler(void)
 {
     lui t0, $8001
     lw t0, :K.PgifHandler(t0)
-    if (t0 <> zero)
+    if (t0 != zero)
     {
         jalr t0
         addiu a0, zero, 15

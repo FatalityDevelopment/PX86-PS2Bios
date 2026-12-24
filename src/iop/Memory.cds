@@ -58,7 +58,7 @@ fnc InitMemory(void)
 fnc NewNode(void)
 {
     lw v0, :V.MemSpare(zero)
-    if (v0 <> zero)
+    if (v0 != zero)
     {
         lw t9, $0(v0)
         sw t9, :V.MemSpare(zero)
@@ -235,7 +235,7 @@ fnc FreeMemory(EE a0) \s0,s1,s2
     s2 = v0
     lw s0, :V.MemFirst(zero)
     addu s1, zero, zero                     // node before
-    while (s0 <> zero)
+    while (s0 != zero)
     {
         lw t0, :Mem.Address(s0)
         if (t0 == t5)
@@ -254,7 +254,7 @@ fnc FreeMemory(EE a0) \s0,s1,s2
     sw zero, :Mem.Used(s0)
 
     call JoinNode(s0)
-    if (s1 <> zero)
+    if (s1 != zero)
     {
         call JoinNode(s1)
     }
@@ -283,14 +283,14 @@ fnc MaxFreeMemory(void)
 {
     lw t0, :V.MemFirst(zero)
     addu t3, zero, zero
-    while (t0 <> zero)
+    while (t0 != zero)
     {
         lw t1, :Mem.Used(t0)
         lw t2, :Mem.Size(t0)
         if (t1 == zero)
         {
             sltu t1, t3, t2
-            if (t1 <> zero)
+            if (t1 != zero)
             {
                 t3 = t2
             }
@@ -308,7 +308,7 @@ fnc TotalFreeMemory(void)
 {
     lw t0, :V.MemFirst(zero)
     addu t3, zero, zero
-    while (t0 <> zero)
+    while (t0 != zero)
     {
         lw t1, :Mem.Used(t0)
         lw t2, :Mem.Size(t0)
@@ -330,13 +330,13 @@ fnc TotalFreeMemory(void)
 fnc FindNode(EE a0)
 {
     lw v0, :V.MemFirst(zero)
-    while (v0 <> zero)
+    while (v0 != zero)
     {
         lw t0, :Mem.Address(v0)
         lw t1, :Mem.Size(v0)
         subu t0, a0, t0
         sltu t0, t0, t1
-        if (t0 <> zero)
+        if (t0 != zero)
         {
             break
         }
@@ -491,7 +491,7 @@ fnc KprintfArgs(EE a0, EE a1) \s0,s1
             break
         }
 
-        if (t0 <> $25)
+        if (t0 != $25)
         {
             call PutChar(t0)
             goto :KprintfArgs.next
@@ -504,7 +504,7 @@ fnc KprintfArgs(EE a0, EE a1) \s0,s1
             addiu s0, s0, 1
             addiu t1, t0, -$30
             sltiu t2, t1, 10
-            if (t2 <> zero)
+            if (t2 != zero)
             {
                 sll t2, a2, 3
                 sll t3, a2, 1
@@ -533,7 +533,7 @@ fnc KprintfArgs(EE a0, EE a1) \s0,s1
             addiu s1, s1, 4
             if (t0 == $73)                  // s
             {
-                if (t4 <> zero)
+                if (t4 != zero)
                 {
                     call Print(t4)
                 }

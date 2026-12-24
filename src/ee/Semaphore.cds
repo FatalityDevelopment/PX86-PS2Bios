@@ -110,7 +110,7 @@ fnc SignalSema(EE a0) \s0,s1,s2                         // id
 
     s0 = v0
     lw s2, :Sema.Queue(s0)
-    if (s2 <> zero)
+    if (s2 != zero)
     {
         call DetachThread(s2)
         call EndWait(s2, s1)
@@ -136,7 +136,7 @@ fnc WaitSema(EE a0) \s0,s1                              // id
 
     s0 = v0
     lw t0, :Sema.Count(s0)
-    if (t0 <> zero)
+    if (t0 != zero)
     {
         addiu t0, t0, -1
         sw t0, :Sema.Count(s0)

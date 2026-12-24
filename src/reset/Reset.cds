@@ -181,9 +181,15 @@ RomDirectory:
     print "OPSYSTEM"
     hexcode :OpSystem.size
 
+    print "TIMEMANI"
+    hexcode :Timemani.size
+
     print "SYSCLIB"
     hexcode 0
     hexcode :Sysclib.size
+
+    print "THREADMAN"
+    hexcode :Threadman.size
 
     print "STDIO"
     hexcode 0
@@ -210,5 +216,7 @@ resource %next EeKernel "EeKernel.bin"
 resource %next IopKernel "IopKernel.bin"
 resource %next IopConf "../../src/reset/IopConf.txt"
 resource %next OpSystem "OpSystem.elf"
+resource %next Timemani "TIMEMANI.irx"
 resource %next Sysclib "SYSCLIB.irx"
+resource %next Threadman "THREADMAN.irx"
 resource %next Stdio "STDIO.irx"

@@ -637,15 +637,15 @@ fnc OpenDisc(void)
 //==============================================================================
 
 //------------------------------------------------------------------------------
-// Has sifcmd call RestartHandler when the EE sends command $80000003. When no
-// modules are there, the disc service stays available to OpSystem instead.
+// Has sifcmd call RestartHandler when the EE sends command $80000003. Returns 0
+// if sifcmd is not there.
 //------------------------------------------------------------------------------
 fnc HookRestart(void)
 {
     call QueryLibrary(:SifcmdTable)
     if (v0 == zero)
     {
-        call DiscService()
+        return 0
     }
 
     lw t0, $28(v0)                          // 10: sceSifAddCmdHandler(number, function, data)
@@ -653,6 +653,8 @@ fnc HookRestart(void)
     setreg a1, :RestartHandler
     jalr t0
     addu a2, zero, zero
+
+    return 1
 }
 
 SifcmdTable:                                // library name for QueryLibrary

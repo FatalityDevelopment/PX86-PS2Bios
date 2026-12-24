@@ -26,15 +26,15 @@ ROM file names have at most 9 characters, so `OpSystem.elf` is stored as `OPSYST
 | `src/reset` | reset vector, ROM directory and file list |
 | `src/ee` | EE kernel: threads, semaphores, interrupts, alarms, SIF, TLB, program loading |
 | `src/iop` | IOP kernel: sysmem, loadcore, intrman, dmacman, heaplib, vblank, secrman, excepman; NVM setup |
-| `src/modules` | IOP modules in ROM: `SYSCLIB` (memory, text, numbers, printf) and `STDIO` |
+| `src/modules` | IOP modules in ROM: `TIMEMANI` (hardware timers), `SYSCLIB` (memory, text, numbers, printf), `THREADMAN` (threads) and `STDIO` |
 | `src/opsystem` | the program that runs after boot |
 
 ## Starting discs
 
 - The EE cannot reach the drive, so OpSystem asks the IOP kernel to find and read files (`DiscService` in `src/iop/Disc.cds`).
   Requests and answers travel over the SIF's DMA channels.
-- Games expect the IOP libraries for threads, files, SIF and CD/DVD to be running already. Of these the ROM only has
-  `SYSCLIB` and `STDIO` so far, so it loads the rest from the first update image (`IOPRP*.IMG` or `DNAS*.IMG`) on the
+- Games expect the IOP libraries for threads, files, SIF and CD/DVD to be running already. The ROM has `TIMEMANI`,
+  `SYSCLIB`, `THREADMAN` and `STDIO` so far, so it loads the rest from the first update image (`IOPRP*.IMG` or `DNAS*.IMG`) on the
   disc, at run time. The ROM file holds no Sony modules.
 - `src/reset/IopConf.txt` gives the modules and their order. Each comes from the image, or else from ROM if it is there.
 - When a game restarts the IOP (`rom0:UDNL cdrom0:\...\IOPRP300.IMG;1`), the IOP kernel starts again with that image.
@@ -47,6 +47,12 @@ Modules are relocatable: they have no address of their own, and the loader in `s
 MODLOAD) patches them for the place they get. `module.ps1` makes these IRX files. It compiles a module at two addresses;
 the words that differ hold addresses, and they become the relocation table. A module's source has no `address` line,
 starts at the label `Start`, and has its name and version at `ModuleId`. Imported functions are called with `jal`.
+
+`THREADMAN` has the libraries thbase, thsemap, thevent, thmsgbx, thfpool and thvpool. Threads run by priority, 1 to 126,
+and the best one that is ready always runs. A call goes through `FromThread` or `FromInterrupt`, which turn interrupts off
+and run its `Do.` function; a thread that has to give way does so with a system call, and the IOP kernel then asks
+`Switch` for the registers to go on with. The boot flow is the first thread. When all modules are started it drops
+below every other thread. Time comes from one 32 bit hardware timer, which `TIMEMANI` hands out.
 
 ## Console ID and settings
 

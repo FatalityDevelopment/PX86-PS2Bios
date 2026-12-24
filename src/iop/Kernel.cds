@@ -105,7 +105,12 @@ KernelStart:                                // a0 = restart command, or 0 after 
         }
 
     call BootModules()
+    s0 = v0
     call RunCallbacks()
+    if (s0 == zero)
+    {
+        call DiscService()                  // the EE cannot send commands: stay available to OpSystem
+    }
 
     setreg t0, $bd000030                    // tell the EE that the IOP is up
     setreg t1, $00040000

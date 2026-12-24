@@ -1,0 +1,521 @@
+/*
+ EE kernel - hardware setup, TLB, GS and small system calls
+*/
+fnc InitHardware(void)
+{
+setreg t0, $b000f010             // every INTC and DMAC mask bit off: writing a set bit clears it
+lw t1, $0(t0)
+sw t1, $0(t0)
+setreg t1, $7fff
+sw t1, -$10(t0)
+setreg t0, $b000e010
+lw t1, $0(t0)
+srl t1, t1, 16
+sll t1, t1, 16
+ori t1, t1, $e3ff
+sw t1, $0(t0)
+setreg t0, $b000e000             // DMA controller on
+addiu t1, zero, 1
+sw t1, $0(t0)
+setreg t0, $b0000010             // timers stopped
+sw zero, $0(t0)
+sw zero, $800(t0)
+sw zero, $1000(t0)
+sw zero, $1800(t0)
+call ResetEE($7f)
+setreg t0, $b2001000             // GS reset
+addiu t1, zero, $200
+sd t1, $0(t0)
+call GsPutImr($ff00)
+lui t0, $8001
+setreg t1, $00012010             // English, 4:3
+sw t1, :K.OsdConfig(t0)
+call EnableDmac(6)
+setreg t0, $b000f220             // tell the IOP that this side of the SIF is ready
+lui t1, 1
+sw t1, $0(t0)
+}
+
+/* Bits: 0 DMAC, 1 VU1, 2 VIF1, 3 GIF, 4 VU0, 5 VIF0, 6 IPU */
+fnc ResetEE(EE a0)                              // parts
+{
+andi t0, a0, 1
+if (t0 <> zero)                  // stop every channel except the two SIF ones
+{
+setreg t1, $b0008000
+sw zero, $0(t1)
+sw zero, $1000(t1)
+sw zero, $2000(t1)
+sw zero, $3000(t1)
+sw zero, $3400(t1)
+sw zero, $5000(t1)
+sw zero, $5400(t1)
+}
+addiu t2, zero, 1
+andi t0, a0, 4
+if (t0 <> zero)
+{
+setreg t1, $b0003c10
+sw t2, $0(t1)
+}
+andi t0, a0, 8
+if (t0 <> zero)
+{
+setreg t1, $b0003000
+sw t2, $0(t1)
+}
+andi t0, a0, $20
+if (t0 <> zero)
+{
+setreg t1, $b0003810
+sw t2, $0(t1)
+}
+andi t0, a0, $40
+if (t0 <> zero)
+{
+setreg t1, $b0002010
+lui t2, $4000
+sw t2, $0(t1)
+}
+andi t0, a0, $12
+if (t0 <> zero)                  // VU0 and VU1 reset bits
+{
+daddu t1, zero, zero
+andi t0, a0, $10
+if (t0 <> zero)
+{
+ori t1, t1, 2
+}
+andi t0, a0, 2
+if (t0 <> zero)
+{
+ori t1, t1, $200
+}
+hexcode $48c9e000                // ctc2 t1, FBRST
+}
+sync
+}
+
+fnc CacheControl(void)           // the caches stay on; report both as enabled
+{
+return 3
+}
+
+/*
+ Address map: memory and registers appear at their physical address, memory
+ again at $20000000 (uncached) and $30000000 (uncached accelerated), and the
+ scratchpad at $70000000. Rows: mask, high, low even, low odd.
+*/
+fnc InitTlb(void)
+{
+mtc0 zero, wired
+setreg t0, :TlbRows
+daddu t1, zero, zero
+InitTlb.row:
+lw a0, $0(t0)
+lw a1, $4(t0)
+lw a2, $8(t0)
+lw a3, $c(t0)
+mtc0 t1, index
+mtc0 a0, pagemask
+mtc0 a1, entryhi
+mtc0 a2, entrylo0
+mtc0 a3, entrylo1
+sync.p
+tlbwi
+sync.p
+addiu t0, t0, $10
+addiu t1, t1, 1
+sltiu t2, t1, 8
+bne t2, zero, :InitTlb.row
+nop
+mtc0 t1, wired
+InitTlb.unused:                  // the rest: invalid, each with a page number of its own
+mtc0 t1, index
+mtc0 zero, pagemask
+sll t2, t1, 13
+lui t3, $e000
+addu t2, t2, t3
+mtc0 t2, entryhi
+mtc0 zero, entrylo0
+mtc0 zero, entrylo1
+sync.p
+tlbwi
+sync.p
+addiu t1, t1, 1
+sltiu t2, t1, 48
+bne t2, zero, :InitTlb.unused
+nop
+return 8
+}
+TlbRows:
+hexcode $00000000                // scratchpad, 16 KB
+hexcode $70000000
+hexcode $80000007
+hexcode $00000007
+hexcode $01ffe000                // memory, 32 MB cached
+hexcode $00000000
+hexcode $0000001f
+hexcode $0004001f
+hexcode $01ffe000                // memory, uncached
+hexcode $20000000
+hexcode $00000017
+hexcode $00040017
+hexcode $01ffe000                // memory, uncached accelerated
+hexcode $30000000
+hexcode $0000003f
+hexcode $0004003f
+hexcode $01ffe000                // EE registers and VU memory
+hexcode $10000000
+hexcode $00400017
+hexcode $00440017
+hexcode $01ffe000                // GS registers
+hexcode $12000000
+hexcode $00480017
+hexcode $004c0017
+hexcode $01ffe000                // IOP memory window and ROM1
+hexcode $1c000000
+hexcode $00700017
+hexcode $00740017
+hexcode $01ffe000                // ROM0
+hexcode $1e000000
+hexcode $00780017
+hexcode $007c0017
+
+/* SetTlbEntry(index, mask, high, low0, low1) */
+fnc SetTlbEntry(EE a0, EE a1, EE a2, EE a3)     // index, mask, high, low0
+{
+sltiu t1, a0, 48
+if (t1 == zero)
+{
+return -1
+}
+mtc0 a0, index
+mtc0 a1, pagemask
+mtc0 a2, entryhi
+mtc0 a3, entrylo0
+mtc0 t0, entrylo1
+sync.p
+tlbwi
+sync.p
+return a0
+}
+
+/* PutTlbEntry(mask, high, low0, low1): the first free entry */
+fnc PutTlbEntry(EE a0, EE a1, EE a2, EE a3)     // mask, high, low0, low1
+{
+daddu t9, a0, zero
+daddu t8, a1, zero
+daddu t7, a2, zero
+daddu t6, a3, zero
+addiu t1, zero, 8
+PutTlbEntry.scan:
+mtc0 t1, index
+sync.p
+tlbr
+sync.p
+mfc0 t2, entrylo0
+mfc0 t3, entrylo1
+or t2, t2, t3
+andi t2, t2, 2
+beq t2, zero, :PutTlbEntry.found
+nop
+addiu t1, t1, 1
+sltiu t2, t1, 48
+bne t2, zero, :PutTlbEntry.scan
+nop
+return -1
+PutTlbEntry.found:
+daddu t0, t6, zero
+call SetTlbEntry(t1, t9, t8, t7)
+}
+
+/* GetTlbEntry(index, *mask, *high, *low0, *low1) */
+fnc GetTlbEntry(EE a0, EE a1, EE a2, EE a3)     // index, mask, high, low0
+{
+sltiu t1, a0, 48
+if (t1 == zero)
+{
+return -1
+}
+mtc0 a0, index
+sync.p
+tlbr
+sync.p
+mfc0 t1, pagemask
+sw t1, $0(a1)
+mfc0 t1, entryhi
+sw t1, $0(a2)
+mfc0 t1, entrylo0
+sw t1, $0(a3)
+mfc0 t1, entrylo1
+sw t1, $0(t0)
+return a0
+}
+
+/* ProbeTlbEntry(high, *mask, *low0, *low1): the index, or -1 */
+fnc ProbeTlbEntry(EE a0, EE a1, EE a2, EE a3)   // high, mask, low0, low1
+{
+mtc0 a0, entryhi
+sync.p
+tlbp
+sync.p
+mfc0 v0, index
+bltz v0, :ProbeTlbEntry.none
+nop
+tlbr
+sync.p
+mfc0 t1, pagemask
+sw t1, $0(a1)
+mfc0 t1, entrylo0
+sw t1, $0(a2)
+mfc0 t1, entrylo1
+sw t1, $0(a3)
+return v0
+ProbeTlbEntry.none:
+return -1
+}
+
+GetCop0:                         // number in a0; each row is jr ra / mfc0 v0, $n
+andi t0, a0, 31
+sll t0, t0, 3
+setreg t1, :GetCop0.table
+addu t0, t0, t1
+jr t0
+nop
+GetCop0.table:
+jr ra
+hexcode $40020000
+jr ra
+hexcode $40020800
+jr ra
+hexcode $40021000
+jr ra
+hexcode $40021800
+jr ra
+hexcode $40022000
+jr ra
+hexcode $40022800
+jr ra
+hexcode $40023000
+jr ra
+hexcode $40023800
+jr ra
+hexcode $40024000
+jr ra
+hexcode $40024800
+jr ra
+hexcode $40025000
+jr ra
+hexcode $40025800
+jr ra
+hexcode $40026000
+jr ra
+hexcode $40026800
+jr ra
+hexcode $40027000
+jr ra
+hexcode $40027800
+jr ra
+hexcode $40028000
+jr ra
+hexcode $40028800
+jr ra
+hexcode $40029000
+jr ra
+hexcode $40029800
+jr ra
+hexcode $4002a000
+jr ra
+hexcode $4002a800
+jr ra
+hexcode $4002b000
+jr ra
+hexcode $4002b800
+jr ra
+hexcode $4002c000
+jr ra
+hexcode $4002c800
+jr ra
+hexcode $4002d000
+jr ra
+hexcode $4002d800
+jr ra
+hexcode $4002e000
+jr ra
+hexcode $4002e800
+jr ra
+hexcode $4002f000
+jr ra
+hexcode $4002f800
+
+/*
+ SetGsCrt(interlace, mode, field). Mode 2 NTSC, 3 PAL; others use NTSC timing.
+ Only the fields that select the standard are programmed.
+*/
+fnc SetGsCrt(EE a0, EE a1, EE a2)               // interlace, mode, field
+{
+setreg t0, $b2000000
+setreg t1, $40804504             // CMOD = 2: NTSC
+if (a1 == 3)
+{
+setreg t1, $40806504             // CMOD = 3: PAL
+}
+dsll32 t1, t1, 0
+dsrl32 t1, t1, 0
+addiu t2, zero, 7
+dsll32 t2, t2, 0
+or t1, t1, t2
+sd t1, $10(t0)                   // SMODE1
+andi t1, a0, 1
+andi t2, a2, 1
+sll t2, t2, 1
+or t1, t1, t2
+sd t1, $20(t0)                   // SMODE2: interlace, field or frame
+addiu t1, zero, 8
+sd t1, $30(t0)                   // SRFSH
+sync
+}
+
+fnc GsGetImr(void)
+{
+lui t0, $8001
+ld v0, :K.GsImr(t0)
+}
+
+fnc GsPutImr(EE a0)              // mask; returns the previous mask
+{
+lui t0, $8001
+ld v0, :K.GsImr(t0)
+sd a0, :K.GsImr(t0)
+setreg t1, $b2001010
+sd a0, $0(t1)
+sync
+}
+
+fnc SetOsdConfig(EE a0)                         // config
+{
+lw t0, $0(a0)
+lui t1, $8001
+sw t0, :K.OsdConfig(t1)
+}
+
+fnc GetOsdConfig(EE a0)                         // config
+{
+lui t1, $8001
+lw t0, :K.OsdConfig(t1)
+sw t0, $0(a0)
+}
+
+/* (config, size, offset) in a 128 byte block */
+fnc SetOsdConfig2(EE a0, EE a1, EE a2)          // config, size, offset
+{
+setreg t0, $80010030
+addu t0, t0, a2
+addu t1, a1, a2
+sltiu t1, t1, 129
+if (t1 <> zero)
+{
+daddu t2, a0, zero
+daddu t3, a1, zero
+call CopyBytes(t0, t2, t3)
+}
+}
+
+fnc GetOsdConfig2(EE a0, EE a1, EE a2)          // config, size, offset
+{
+setreg t0, $80010030
+addu t0, t0, a2
+addu t1, a1, a2
+sltiu t1, t1, 129
+if (t1 <> zero)
+{
+daddu t3, a1, zero
+call CopyBytes(a0, t0, t3)
+}
+}
+
+fnc GetMemorySize(void)
+{
+setreg v0, $02000000
+}
+
+fnc ReturnZero(void)
+{
+return 0
+}
+
+fnc InterruptIop(EE a0)          // SBUS interrupt to the IOP
+{
+setreg t0, $b000f240
+lui t1, $0004
+sw t1, $0(t0)
+return 0
+}
+
+/* Installs a system call; the old one stays reachable through GetSyscall */
+fnc SetSyscall(EE a0, EE a1)                    // number, func
+{
+andi t0, a0, $ff
+sll t0, t0, 2
+lui t1, $8001
+addu t0, t0, t1
+sw a1, :K.Syscalls(t0)
+}
+
+fnc GetSyscall(EE a0)                           // number
+{
+andi t0, a0, $ff
+sll t0, t0, 2
+lui t1, $8001
+addu t0, t0, t1
+lw v0, :K.Syscalls(t0)
+}
+
+fnc CopyBytes(EE a0, EE a1, EE a2)              // to, from, count
+{
+daddu v0, a0, zero
+while (a2 <> zero)
+{
+lbu t9, $0(a1)
+sb t9, $0(a0)
+addiu a0, a0, 1
+addiu a1, a1, 1
+addiu a2, a2, -1
+}
+}
+
+/* ---- messages on the EE serial port ---- */
+fnc Print(EE a0)                                // text
+{
+setreg t0, $b000f180
+while (1)
+{
+lbu t1, $0(a0)
+if (t1 == zero)
+{
+break
+}
+sb t1, $0(t0)
+addiu a0, a0, 1
+}
+}
+
+fnc PrintHex(EE a0)                             // value
+{
+setreg t0, $b000f180
+addiu t1, zero, 28
+PrintHex.digit:
+srlv t2, a0, t1
+andi t2, t2, 15
+slti t3, t2, 10
+if (t3 == zero)
+{
+addiu t2, t2, 7
+}
+addiu t2, t2, $30
+sb t2, $0(t0)
+addiu t1, t1, -4
+bgez t1, :PrintHex.digit
+nop
+}

@@ -1,0 +1,214 @@
+/*
+ IOP kernel - vectors, contexts and startup
+
+ A saved context is $98 bytes. Its layout is part of the interface with thread
+ managers, which build contexts for new threads:
+   $00 flags  $04 at  $08 v0 ... $3c t7  $40 s0 ... $5c s7  $60 t8  $64 t9
+   $70 gp  $74 sp  $78 fp  $7c ra  $80 hi  $84 lo  $88 status  $8c pc  $90 interrupt enable
+*/
+address $00000080
+j :Exception
+nop
+
+address $00000400
+KernelStart:
+setreg sp, 40960               // $a000
+setreg t0, $5000
+setreg t1, 40960
+KernelStart.clear:
+sw zero, $0(t0)
+addiu t0, t0, 4
+bne t0, t1, :KernelStart.clear
+nop
+lui t0, $bf80
+sw zero, $1074(t0)               // all interrupts masked
+sw zero, $1070(t0)
+sw zero, $1078(t0)
+sw zero, $10f4(t0)
+sw zero, $1574(t0)
+setreg t1, $07777777             // DMA priorities, channels off
+sw t1, $10f0(t0)
+sw t1, $1570(t0)
+sw t1, $15f0(t0)
+addiu t1, zero, 1
+sw t1, $1578(t0)
+addiu t2, zero, $401             // interrupts on in the processor, held by $1078
+mtc0 t2, status
+addiu t0, zero, 1
+sw t0, :V.Booting(zero)
+call Print(:Text.Banner)
+call InitMemory()
+call InitLibraries()
+call InitVblank()
+call LoadModules()
+call RunCallbacks()
+setreg t0, $bd000030             // tell the EE that the IOP is up
+setreg t1, $00040000
+sw t1, $0(t0)
+call IntOn(1)
+Idle:
+nop
+nop
+beq zero, zero, :Idle
+nop
+string Text.Banner "PX86 IOP kernel\n"
+
+/* ---- exceptions ---- */
+Exception:
+addiu k0, sp, -$b8               // the context goes on the interrupted stack
+sw at, $4(k0)
+sw v0, $8(k0)
+sw v1, $c(k0)
+sw a0, $10(k0)
+sw a1, $14(k0)
+sw a2, $18(k0)
+sw a3, $1c(k0)
+sw t0, $20(k0)
+sw t1, $24(k0)
+sw t2, $28(k0)
+sw t3, $2c(k0)
+sw t4, $30(k0)
+sw t5, $34(k0)
+sw t6, $38(k0)
+sw t7, $3c(k0)
+sw s0, $40(k0)
+sw s1, $44(k0)
+sw s2, $48(k0)
+sw s3, $4c(k0)
+sw s4, $50(k0)
+sw s5, $54(k0)
+sw s6, $58(k0)
+sw s7, $5c(k0)
+sw t8, $60(k0)
+sw t9, $64(k0)
+sw gp, $70(k0)
+sw sp, $74(k0)
+sw fp, $78(k0)
+sw ra, $7c(k0)
+mfhi t0
+mflo t1
+mfc0 t2, status
+mfc0 t3, epc
+sw t0, $80(k0)
+sw t1, $84(k0)
+sw t2, $88(k0)
+sw t3, $8c(k0)
+lui t4, $bf80
+lw t4, $1078(t4)                 // reading also turns interrupts off
+sw t4, $90(k0)
+addiu t0, zero, -2               // flags: everything is saved
+sw t0, $0(k0)
+addu s0, k0, zero
+lw t0, :V.Nest(zero)
+bne t0, zero, :Exception.enter   // nested: stay below the context
+addu sp, k0, zero
+setreg sp, 36864                 // first level: change to the interrupt stack
+Exception.enter:
+addiu sp, sp, -$20
+addiu t0, t0, 1
+sw t0, :V.Nest(zero)
+mfc0 t0, cause
+andi t0, t0, $7c
+beq t0, zero, :Exception.interrupt
+addiu t1, zero, $20
+beq t0, t1, :Exception.syscall
+nop
+
+call Print(:Text.Fault)          // nothing can handle it: report and stop
+mfc0 a0, cause
+call PrintHex(a0)
+lw a0, $8c(s0)
+call PrintHex(a0)
+mfc0 a0, badvaddr
+call PrintHex(a0)
+lw a0, $7c(s0)
+call PrintHex(a0)
+call Print(:Text.Newline)
+Exception.halt:
+beq zero, zero, :Exception.halt
+nop
+string Text.Fault "IOP kernel: exception; cause, pc, address, ra: "
+string Text.Newline "\n"
+
+Exception.interrupt:
+call DispatchInterrupts()
+lw t0, :V.Nest(zero)
+addiu t0, t0, -1
+sw t0, :V.Nest(zero)
+bne t0, zero, :Exception.leave
+nop
+lw t0, :V.Preempt(zero)          // the thread manager decides if a switch is due
+beq t0, zero, :Exception.leave
+nop
+jalr t0
+nop
+beq v0, zero, :Exception.leave
+nop
+Exception.switch:
+lw t0, :V.NewContext(zero)
+beq t0, zero, :Exception.leave
+nop
+addu a0, s0, zero
+jalr t0
+nop
+addu s0, v0, zero
+beq zero, zero, :Exception.leave
+nop
+
+Exception.syscall:
+lw t0, $8c(s0)
+addiu t0, t0, 4
+sw t0, $8c(s0)
+lw t0, :V.Nest(zero)
+addiu t0, t0, -1
+sw t0, :V.Nest(zero)
+lw t0, $8(s0)                    // v0 = $20: switch threads
+addiu t1, zero, $20
+beq t0, t1, :Exception.switch
+nop
+
+Exception.leave:                 // s0 = context to continue
+addu k0, s0, zero
+lw t0, $80(k0)
+lw t1, $84(k0)
+mthi t0
+mtlo t1
+lw t0, $88(k0)
+setreg t1, $fffffffe             // off until rfe brings the old bits back
+and t0, t0, t1
+mtc0 t0, status
+lw t0, $90(k0)
+lui t1, $bf80
+sw t0, $1078(t1)
+lw at, $4(k0)
+lw v0, $8(k0)
+lw v1, $c(k0)
+lw a0, $10(k0)
+lw a1, $14(k0)
+lw a2, $18(k0)
+lw a3, $1c(k0)
+lw t0, $20(k0)
+lw t1, $24(k0)
+lw t2, $28(k0)
+lw t3, $2c(k0)
+lw t4, $30(k0)
+lw t5, $34(k0)
+lw t6, $38(k0)
+lw t7, $3c(k0)
+lw s0, $40(k0)
+lw s1, $44(k0)
+lw s2, $48(k0)
+lw s3, $4c(k0)
+lw s4, $50(k0)
+lw s5, $54(k0)
+lw s6, $58(k0)
+lw s7, $5c(k0)
+lw t8, $60(k0)
+lw t9, $64(k0)
+lw gp, $70(k0)
+lw sp, $74(k0)
+lw fp, $78(k0)
+lw ra, $7c(k0)
+lw k0, $8c(k0)
+jr k0
+rfe

@@ -238,6 +238,33 @@ RomDirectory:
     hexcode 0
     hexcode :Mcserv.size
 
+    print "SSBUSC"
+    hexcode 0
+    hexcode :Ssbusc.size
+
+    print "EESYNC"
+    hexcode 0
+    hexcode :Eesync.size
+
+    print "LIBSD"
+    hexcode 0
+    hexcode :Libsd.size
+
+    print "CLEARSPU"
+    hexcode :Clearspu.size
+
+    print "DEV9"
+    hexcode 0
+    hexcode :Dev9.size
+
+    print "CDVDMAN"
+    hexcode 0
+    hexcode :Cdvdman.size
+
+    print "CDVDFSV"
+    hexcode 0
+    hexcode :Cdvdfsv.size
+
     hexcode 0
     hexcode 0
     hexcode 0
@@ -255,22 +282,29 @@ print "0100AC20261223\n"
 
 address $bfc00c10
 
-resource %next EeKernel "EeKernel.bin"
-resource %next IopKernel "IopKernel.bin"
-resource %next IopConf "../../src/reset/IopConf.txt"
-resource %next OpSystem "OpSystem.elf"
-resource %next Timemani "TIMEMANI.irx"
-resource %next Sysclib "SYSCLIB.irx"
-resource %next Threadman "THREADMAN.irx"
-resource %next Stdio "STDIO.irx"
-resource %next Sifman "SIFMAN.irx"
-resource %next Sifcmd "SIFCMD.irx"
-resource %next Ioman "IOMAN.irx"
-resource %next Modload "MODLOAD.irx"
-resource %next Romdrv "ROMDRV.irx"
-resource %next Loadfile "LOADFILE.irx"
-resource %next Fileio "FILEIO.irx"
-resource %next Sio2man "SIO2MAN.irx"
-resource %next Padman "PADMAN.irx"
-resource %next Mcman "MCMAN.irx"
-resource %next Mcserv "MCSERV.irx"
+resource %next EeKernel "ee/EeKernel.bin"
+resource %next IopKernel "iop/IopKernel.bin"
+resource %next IopConf "reset/IopConf.txt"
+resource %next OpSystem "opsystem/OpSystem.elf"
+resource %next Timemani "modules/TIMEMANI.irx"
+resource %next Sysclib "modules/SYSCLIB.irx"
+resource %next Threadman "modules/THREADMAN.irx"
+resource %next Stdio "modules/STDIO.irx"
+resource %next Sifman "modules/SIFMAN.irx"
+resource %next Sifcmd "modules/SIFCMD.irx"
+resource %next Ioman "modules/IOMAN.irx"
+resource %next Modload "modules/MODLOAD.irx"
+resource %next Romdrv "modules/ROMDRV.irx"
+resource %next Loadfile "modules/LOADFILE.irx"
+resource %next Fileio "modules/FILEIO.irx"
+resource %next Sio2man "modules/SIO2MAN.irx"
+resource %next Padman "modules/PADMAN.irx"
+resource %next Mcman "modules/MCMAN.irx"
+resource %next Mcserv "modules/MCSERV.irx"
+resource %next Ssbusc "modules/SSBUSC.irx"
+resource %next Eesync "modules/EESYNC.irx"
+resource %next Libsd "modules/LIBSD.irx"
+resource %next Clearspu "modules/CLEARSPU.irx"
+resource %next Dev9 "modules/DEV9.irx"
+resource %next Cdvdman "modules/CDVDMAN.irx"
+resource %next Cdvdfsv "modules/CDVDFSV.irx"

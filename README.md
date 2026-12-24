@@ -2,12 +2,14 @@
 
 An original PS2 boot ROM (ROM0) for PX86, written in CodeDesigner 3 source (`.cds`).
 
-    powershell -File build.ps1                          # build\debug: the ROM, its parts and label maps
-    powershell -File build.ps1 -Configuration Release   # build\release: only the ROM
+    powershell -File build.ps1                          # build\debug: the ROM and its parts
+    powershell -File build.ps1 -Configuration Release   # build\release: the ROM, nothing else
     powershell -File build.ps1 -Publish                 # a release build, copied to release\
 
 The ROM is `px86_ps2bios.bin` (4 MB). `build` stays out of the repository; `release` holds the official ROM and is in it.
-Debug and release run the same code.
+Debug and release hold the same ROM. In `build\debug`, the folders `ee`, `iop`, `modules`, `opsystem` and `reset` have what was
+compiled from the folders of the same name in `src`, with label maps. `rom_contents.txt` lists each file in the ROM with its address,
+size and source.
 
 It needs `CD3_Compile.exe` from [CodeDesigner3.2a](https://github.com/mbacker80/CodeDesigner3.2a): give its location with `-Compiler path`.
 
@@ -24,22 +26,64 @@ ROM file names have at most 9 characters, so `OpSystem.elf` is stored as `OPSYST
 | Folder | Contents |
 | --- | --- |
 | `src/reset` | reset vector, ROM directory and file list |
-| `src/ee` | EE kernel: threads, semaphores, interrupts, alarms, SIF, TLB, program loading |
+| `src/ee` | EE kernel: threads, semaphores, interrupts, alarms, SIF, TLB, program loading, unpacking |
 | `src/iop` | IOP kernel: sysmem, loadcore, intrman, dmacman, heaplib, vblank, secrman, excepman; NVM setup |
-| `src/modules` | IOP modules in ROM: `TIMEMANI` (hardware timers), `SYSCLIB` (memory, text, numbers, printf), `THREADMAN` (threads), `STDIO`, `SIFMAN` (transfers to the EE), `SIFCMD` (commands and remote calls), `IOMAN` (files and devices), `MODLOAD` (loads modules), `ROMDRV` (device rom0), `LOADFILE` and `FILEIO` (modules, programs, files and IOP memory for the EE), `SIO2MAN` (the port of controllers and cards), `PADMAN` (controllers for the EE), `MCMAN` (memory cards), `MCSERV` (memory cards for the EE) |
+| `src/modules` | IOP modules in ROM: `TIMEMANI` (hardware timers), `SYSCLIB` (memory, text, numbers, printf), `THREADMAN` (threads), `STDIO`, `SIFMAN` (transfers to the EE), `SIFCMD` (commands and remote calls), `IOMAN` (files and devices), `MODLOAD` (loads modules), `ROMDRV` (device rom0), `LOADFILE` and `FILEIO` (modules, programs, files and IOP memory for the EE), `SIO2MAN` (the port of controllers and cards), `PADMAN` (controllers for the EE), `MCMAN` (memory cards), `MCSERV` (memory cards for the EE), `LIBSD` (the sound processor), `CLEARSPU` (silences it), `CDVDMAN` (the CD/DVD drive, devices cdrom and cdrom0), `CDVDFSV` (the drive for the EE), `DEV9` (the expansion bay), `SSBUSC` (timing of the devices on the IOP's bus), `EESYNC` (tells the EE that the IOP has started) |
 | `src/opsystem` | the program that runs after boot |
 
 ## Starting discs
 
 - The EE cannot reach the drive, so OpSystem asks the IOP kernel to find and read files (`DiscService` in `src/iop/Disc.cds`).
   Requests and answers travel over the SIF's DMA channels.
-- Games expect the IOP libraries for threads, files, SIF and CD/DVD to be running already. The ROM has the
-  modules listed above so far. It loads the rest, such as CD/DVD, from the first update image (`IOPRP*.IMG` or
-  `DNAS*.IMG`) on the disc, at run time. The ROM file holds no Sony modules.
+- Games expect the IOP libraries for threads, files, SIF and CD/DVD to be running already. The ROM has its own.
+  When the disc has an update image (`IOPRP*.IMG` or `DNAS*.IMG`), modules from the first one take their place at run time.
+  The ROM file holds no Sony modules.
 - `src/reset/IopConf.txt` gives the modules and their order. Each comes from the image, or else from ROM if it is there.
 - When a game restarts the IOP (`rom0:UDNL cdrom0:\...\IOPRP300.IMG;1`), the IOP kernel starts again with that image.
 - `LoadExecPS2()` of a program on the disc goes through OpSystem too; the program gets its path and arguments.
   `Exit()` starts the disc again.
+
+## Extended system calls
+
+The EE kernel has system calls that no console has. Their numbers start at `$100`, in a table of their own; all numbers below
+work as on a console. Programs cannot replace them with `SetSyscall`.
+
+| `v1` | Call | |
+| --- | --- | --- |
+| `$100` | `Unpack(blob, info, address)` | Unpacks what the compiler made with `-pack` |
+| `$101` | `UnpackExecPS2(path, argc, argv)` | `LoadExecPS2` for a packed program: loads it, unpacks it, starts it |
+
+    setreg a0, :Blob                        // or 0 if the data follows the info
+    setreg a1, :Info
+    addiu a2, zero, 0                       // 0: where the info says. Another address moves the first section
+    addiu v1, zero, $100
+    syscall                                 // v0: entry point of a program, size of a file, -1 if the data is damaged
+
+The data is LZMA; the compiler's README describes the format. The call runs as a part of the calling thread, in kernel mode and with
+interrupts on, so other threads and handlers go on meanwhile. It needs 11 KB of that thread's stack. An interrupt handler
+can use it too, with `-$100`. An executable that the compiler packed makes this call itself when it starts; OpSystem and
+`LoadExecPS2` load it like any other.
+
+`UnpackExecPS2` takes a program packed into one file with `CD3_Compile -pack game.elf -o game.pak`. The description is at the start of
+that file: the marker `CDZ1`, the entry point, and where each section goes. The compressed data follows. The file has no code of
+its own, and the program can use all memory from `$00100000` on.
+
+    setreg a0, :Path                        // "rom0:NAME" or "cdrom0:\\GAME.PAK;1"
+    addiu a1, zero, 0                       // arguments after the path
+    setreg a2, :Arguments
+    addiu v1, zero, $101
+    syscall                                 // comes back only with -1: not in the ROM, or not a packed program
+
+The program starts like after `LoadExecPS2`: through `eret` at its entry point, in user mode with interrupts on, as thread 1, with the
+path as its first argument. Only ROM files are checked before the old program goes. From the disc, OpSystem loads the
+file and says so on the serial port if it cannot. It tells packed programs by their marker, so `LoadExecPS2` starts them
+from the disc too, and `BOOT2` in `SYSTEM.CNF` can name one.
+
+## Interrupt handlers on the EE
+
+Handlers run in kernel mode with both interrupt switches of the status register, `IE` and `EIE`, at 0, so a program can tell from
+`IE` whether it is in one. `WaitSema` and `SleepThread` return -1 there instead of waiting, unless the semaphore is free or a
+wakeup is pending: the thread that was interrupted stays as it is.
 
 ## IOP modules
 
@@ -54,6 +98,13 @@ and run its `Do.` function; a thread that has to give way does so with a system 
 `Switch` for the registers to go on with. The boot flow is the first thread. When all modules are started it drops
 below every other thread. Time comes from one 32 bit hardware timer, which `TIMEMANI` hands out.
 
+- A delay or an alarm takes at least 200 us, so threads of lower priority get their turn.
+- How long a thread ran is added up when it stops, not while it runs. Idle time and time in the kernel show as 0.
+- The interface has numbers for suspending threads and stopping the dispatch; both always answer -1.
+
+`SSBUSC` starts first, because a module that uses it can only load after it. It answers -1 for a device without the
+register asked for. `EESYNC` sets SIF flag `$40000` when all modules are started; the IOP kernel sets it when no `EESYNC` ran.
+
 `SIFMAN` (library sifman) sends to the EE through DMA channel 9. Requests collect in one of two tables of 32 entries while
 the channel sends the other. `SIFCMD` (library sifcmd) receives the EE's packets through channel 10, hands each to the
 function for its command, and has the remote calls in both directions:
@@ -62,6 +113,13 @@ function for its command, and has the remote calls in both directions:
 - Functions that wait for the end of a transfer always run in order.
 - Asking for an interrupt in the middle of a request does nothing; it would cut off the rest of the request.
 - A request without parts is refused.
+
+`CDVDMAN` (library cdvdman) reads by interrupt and DMA straight into the caller's memory, so other threads run meanwhile. It finds
+files in ISO 9660 folders, streams, and passes clock, NVM and console ID calls to the disc controller. `CDVDFSV` answers the EE library's
+requests for the drive, with the structure layout of its first versions.
+
+`DEV9` (library dev9) hands out the interrupts and the DMA channel of the expansion bay to the drivers for what is in it. It only
+stays when an adaptor is there. Programs load it when they need it.
 
 `IOMAN` has 32 files and 16 devices; files 0 and 1 are the serial port. `MODLOAD` does its work on one thread, so modules
 load one after the other. `LOADFILE` and `FILEIO` answer the common EE library, for programs that bring no
@@ -83,6 +141,10 @@ start with the console.
   something takes its place.
 - `MCSERV` answers both sets of function numbers that the EE library knows.
 
+Programs load `CLEARSPU` and `LIBSD` themselves too. `CLEARSPU` stops both cores of the sound processor, sets everything to 0,
+empties sound memory and leaves. `LIBSD` (library libsd 1.5) has the parameters, switches, addresses, notes, batches, transfers
+to and from sound memory, blocks that play without voices, their handlers, and the effects.
+
 Programs on the EE find IOP libraries by reading IOP memory from `$800`. `src/iop/Kernel.cds` keeps the module records, the
 tables of sysmem and loadcore and loadcore's data in the places they expect.
 
@@ -92,6 +154,14 @@ tables of sysmem and loadcore and loadcore's data in the places they expect.
 12 hour clock, 4:3). After power on it asks the disc controller for the stored values with S-commands `$12`, `$41`
 and `$36`, and writes only what is blank, with `$13`, `$40`/`$42`/`$43` and `$3e`. It then reads the ID back and says on
 the serial port if the controller did not store it. Everybody who uses this ROM unchanged has the same ID.
+
+Before OpSystem looks for the disc, it asks the IOP kernel for the settings (command 4 of the disc service) and gives them to the EE kernel:
+language, screen format, video output, digital sound, time zone, summer time, and date and time format. `GetOsdConfigParam` and
+`GetOsdConfigParam2` answer with them. The IOP kernel reads them from the disc controller at that moment. If the block is not set up or its
+sum is wrong, the EE gets the values above, and a block with a wrong sum stays in the NVM as it is. The EE kernel keeps the settings through
+`ExecPS2`, `LoadExecPS2` and restarts of the IOP. What a program sets itself also stays, until `Exit()` or the next power on. Languages after
+Portuguese do not fit the first call: it says English and version 2, and the second one has the real language.
+
 The video standard is not a setting: the EE kernel starts in NTSC, and the `A` in ROMVER marks the console as American.
 
 ## Original work

@@ -32,6 +32,7 @@ define V.McCommand          $50c4
 define V.McDevice           $50c8
 define V.CdResult           $50d0           // 16 bytes
 define V.Settings           $50e0           // 16 bytes
+define V.CdStatus           $50f0           // 16 bytes
 define V.Callbacks          $5100
 define V.Irq                $5200
 define V.Vblank             $5400

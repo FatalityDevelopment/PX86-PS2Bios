@@ -143,6 +143,13 @@ fnc WaitSema(EE a0) \s0,s1                              // id
         return s1
     }
 
+    lui t0, $8001
+    lw t0, :K.Nest(t0)
+    if (t0 != zero)
+    {
+        return -1                           // a handler cannot wait, and the thread it interrupted did not ask to
+    }
+
     lw t0, :Sema.Waiting(s0)
     addiu t0, t0, 1
     sw t0, :Sema.Waiting(s0)

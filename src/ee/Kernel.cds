@@ -107,10 +107,9 @@ Interrupt:
         addiu t0, t0, 1
         sw t0, :K.Nest(s1)
 
-        setreg t1, $fffeffe0                // kernel mode, exceptions allowed again, interrupts still off
-        mfc0 t0, status
+        setreg t1, $fffeffe0                // kernel mode, exceptions allowed again, interrupts off by both
+        mfc0 t0, status                     // switches: programs look at IE to see if they are in a handler
         and t0, t0, t1
-        ori t0, t0, 1
         mtc0 t0, status
         call DispatchInterrupts()
         di
@@ -191,12 +190,26 @@ Exception:
 
     Exception.positive:
         sltiu k1, v1, $100
-        beq k1, zero, :Exception.done
+        beq k1, zero, :Exception.extended
         lui k1, $8001
 
         sll v1, v1, 2
         addu k1, k1, v1
         lw k1, :K.Syscalls(k1)
+        jalr k1
+        nop
+
+        beq zero, zero, :Exception.done
+        nop
+
+    Exception.extended:                     // our own calls, see Extended.cds
+        sltiu k1, v1, :Extended.End
+        beq k1, zero, :Exception.done
+        sll v1, v1, 2
+
+        setreg k1, :ExtendedTable
+        addu k1, k1, v1
+        lw k1, -$400(k1)
         jalr k1
         nop
 

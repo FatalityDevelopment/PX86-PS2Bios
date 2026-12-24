@@ -38,7 +38,7 @@ fnc Start(void)
 Library:
     hexcode $41c00000
     hexcode 0
-    hexcode $00000101
+    hexcode $00000103
     hexcode $726d6974                       // "timrman"
     hexcode $006e616d
     hexcode :Nothing                        // 0
@@ -54,9 +54,9 @@ Library:
     hexcode :GetCounter                     // 10
     hexcode :SetCompare                     // 11
     hexcode :GetCompare                     // 12
-    hexcode :Nothing                        // 13 SetHoldMode
-    hexcode :Nothing                        // 14 GetHoldMode
-    hexcode :Nothing                        // 15 GetHoldReg
+    hexcode :SetHoldMode                    // 13
+    hexcode :GetHoldMode                    // 14
+    hexcode :GetHoldReg                     // 15
     hexcode :GetIrq                         // 16
     hexcode :GetMode                        // 17
     hexcode :GetReader                      // 18
@@ -413,12 +413,96 @@ fnc GetCompare(EE a0)
 
 
 //------------------------------------------------------------------------------
-// The function that reads a counter
+// GetReader(identifier): a function that returns this timer's counter. It takes no
+// arguments.
 //------------------------------------------------------------------------------
-GetReader:
-    setreg v0, :GetCounter
-    jr ra
+fnc GetReader(EE a0)
+{
+    jal :Place
     nop
+
+    if (t9 != zero)
+    {
+        setreg t0, :Readers                 // $10 bytes each, Place left the timer's place * $40
+        srl t8, t8, 2
+        addu v0, t0, t8
+    }
+}
+
+Readers:
+    lui v0, $bf80
+    jr ra
+    lw v0, $1120(v0)
+    nop
+
+    lui v0, $bf80
+    jr ra
+    lw v0, $14a0(v0)
+    nop
+
+    lui v0, $bf80
+    jr ra
+    lw v0, $1490(v0)
+    nop
+
+    lui v0, $bf80
+    jr ra
+    lw v0, $1480(v0)
+    nop
+
+    lui v0, $bf80
+    jr ra
+    lw v0, $1100(v0)
+    nop
+
+    lui v0, $bf80
+    jr ra
+    lw v0, $1110(v0)
+    nop
+
+
+//==============================================================================
+// Hold registers: $bf8014b0 and on hold what a counter showed when a signal came,
+// $bf8014c0 has 4 bits of mode for each
+//==============================================================================
+
+//------------------------------------------------------------------------------
+// SetHoldMode(number, mode)
+//------------------------------------------------------------------------------
+fnc SetHoldMode(EE a0, EE a1)
+{
+    sll a0, a0, 2
+    addiu t0, zero, 15
+    sllv t0, t0, a0
+    andi a1, a1, 15
+    sllv a1, a1, a0
+    lui t1, $bf80
+    lw t2, $14c0(t1)
+    or t2, t2, t0
+    xor t2, t2, t0                          // without the old mode
+    or t2, t2, a1
+    sw t2, $14c0(t1)
+    return 0
+}
+
+
+//------------------------------------------------------------------------------
+GetHoldMode:                                // a0 = number
+    lui v0, $bf80
+    lw v0, $14c0(v0)
+    sll a0, a0, 2
+    srlv v0, v0, a0
+    jr ra
+    andi v0, v0, 15
+
+
+//------------------------------------------------------------------------------
+GetHoldReg:                                 // a0 = number
+    lui v0, $bf80
+    sll a0, a0, 2
+    addu v0, v0, a0
+    jr ra
+    lw v0, $14b0(v0)
 
 
 //==============================================================================

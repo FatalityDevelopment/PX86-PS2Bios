@@ -60,12 +60,14 @@ define T.Object         $4c                 // what it waits for, or 0
 define T.Arg1           $50
 define T.Arg2           $54
 define T.Arg3           $58
-define T.IntSwitches    $5c
+define T.IntSwitches    $5c                 // times an interrupt, a call of its own, or a wait or its end stopped it
 define T.Switches       $60
 define T.Releases       $64
-define T.Timer          $68                 // timer node
+define T.Timer          $68                 // timer node, N.Size bytes
 define T.TimerPrev      $6c
-define T.Size           $80
+define T.RunLow         $80                 // how long it ran, up to the last time it stopped
+define T.RunHigh        $84
+define T.Size           $88
 
 
 //------------------------------------------------------------------------------
@@ -297,6 +299,13 @@ TimeHigh:
 SwitchCount:
     hexcode 0
 
+SwitchTime:                                 // when the running thread went on: low, high word
+    hexcode 0
+    hexcode 0
+
+Interrupted:                                // 1 while an interrupt asks for a switch
+    hexcode 0
+
 Timers:                                     // timer nodes: first, last
     hexcode 0
     hexcode 0
@@ -417,66 +426,126 @@ Preempt:
     lw t0, $0(t0)
     addiu t2, zero, 1
     lw t1, :T.Status(t0)
-    bne t1, t2, :Preempt.switch
-    setreg t1, :Ready
+    bne t1, t2, :Preempt.done
+    addiu v0, zero, 1
 
+    setreg t1, :Ready
     lw t1, $0(t1)
     lw t1, :T.Priority(t1)
     lw t2, :T.Priority(t0)
-    jr ra
     slt v0, t1, t2
 
-    Preempt.switch:
+    Preempt.done:
+        setreg t1, :Interrupted
         jr ra
-        addiu v0, zero, 1
+        sw v0, $0(t1)
 
 
 //------------------------------------------------------------------------------
 // Switch(registers of the thread that stops): those of the thread that goes on.
 // A thread that could still run becomes the first of its priority.
 //------------------------------------------------------------------------------
-fnc Switch(EE a0) \s0
+fnc Switch(EE a0) \s0,s1
 {
     setreg t0, :Current
     lw s0, $0(t0)
+    addu s1, zero, zero                     // status of the thread that stops
     if (s0 != zero)
     {
         sw a0, :T.Context(s0)
-        lw t1, :T.Status(s0)
-        if (t1 == 1)
+        lw s1, :T.Status(s0)
+        if (s1 == 1)
         {
             addiu t1, zero, 2
             sw t1, :T.Status(s0)
-            lw t1, :T.IntSwitches(s0)
-            addiu t1, t1, 1
-            sw t1, :T.IntSwitches(s0)
             setreg a1, :Ready
             jal :InsertFirst
             addu a0, s0, zero
         }
-        else
+
+        if (s1 == $10)
         {
-            lw t1, :T.Switches(s0)
-            addiu t1, t1, 1
-            sw t1, :T.Switches(s0)
+            sw zero, :T.Context(s0)
         }
     }
 
-    setreg t0, :SwitchCount
-    lw t1, $0(t0)
-    addiu t1, t1, 1
-    sw t1, $0(t0)
+    call CountTime(s0)
 
     setreg t0, :Ready
     lw a0, $0(t0)
     jal :Unlink
     nop
 
+    if (a0 != s0)
+    {
+        setreg t0, :SwitchCount
+        lw t1, $0(t0)
+        addiu t1, t1, 1
+        sw t1, $0(t0)
+
+        andi t0, s1, 3                      // it could have gone on
+        beq t0, zero, :Switch.waits
+        addiu t2, s0, :T.Releases
+
+        setreg t0, :Interrupted
+        lw t0, $0(t0)
+        beq t0, zero, :Switch.count
+        addiu t2, s0, :T.Switches
+
+        beq zero, zero, :Switch.count
+        addiu t2, s0, :T.IntSwitches
+
+        Switch.waits:
+            beq s0, zero, :Switch.counted
+            nop
+
+        Switch.count:
+            lw t1, $0(t2)
+            addiu t1, t1, 1
+            sw t1, $0(t2)
+
+        Switch.counted:
+    }
+
+    setreg t0, :Interrupted
+    sw zero, $0(t0)
+
     addiu t1, zero, 1
     sw t1, :T.Status(a0)
     setreg t0, :Current
     sw a0, $0(t0)
     lw v0, :T.Context(a0)
+    sw zero, :T.Context(a0)                 // a running thread has none
+}
+
+
+//------------------------------------------------------------------------------
+// CountTime(thread that stops, or 0): adds the time since the last switch
+//------------------------------------------------------------------------------
+fnc CountTime(EE a0) \s0
+{
+    s0 = a0
+    call ReadTime()
+    setreg t0, :SwitchTime
+    lw t1, $0(t0)
+    lw t2, $4(t0)
+    sw v0, $0(t0)
+    sw v1, $4(t0)
+    if (s0 != zero)
+    {
+        sltu t3, v0, t1
+        subu t1, v0, t1
+        subu t2, v1, t2
+        subu t2, t2, t3                     // t2, t1 = time since then
+        lw t3, :T.RunLow(s0)
+        lw t0, :T.RunHigh(s0)
+        addu t3, t3, t1
+        sltu t1, t3, t1
+        addu t0, t0, t2
+        addu t0, t0, t1
+        sw t3, :T.RunLow(s0)
+        sw t0, :T.RunHigh(s0)
+    }
 }
 
 
@@ -1131,6 +1200,7 @@ fnc Do.TerminateThread(EE a0) \s0
     call EndWait(s0)
     addiu t0, zero, $10
     sw t0, :T.Status(s0)
+    sw zero, :T.Context(s0)
     return 0
 }
 
@@ -1284,9 +1354,6 @@ fnc Do.ReleaseWait(EE a0) \s0
         return -416
     }
 
-    lw t0, :T.Releases(s0)
-    addiu t0, t0, 1
-    sw t0, :T.Releases(s0)
     addiu a1, zero, -418
     call Wake(s0, a1)
     return 0
@@ -1482,8 +1549,7 @@ fnc Do.ReferThread(EE a0, EE a1)
 
 
 //------------------------------------------------------------------------------
-// ReferRun(identifier, where to, room): 11 words. The time a thread ran is not
-// counted and shows as 0.
+// ReferRun(identifier, where to, room): 11 words
 //------------------------------------------------------------------------------
 fnc Do.ReferRun(EE a0, EE a1, EE a2)
 {
@@ -1511,8 +1577,10 @@ fnc Do.ReferRun(EE a0, EE a1, EE a2)
     lw t1, :T.Context(v0)
     sw t0, $10(a1)
     sw t1, $14(a1)
-    sw zero, $18(a1)
-    sw zero, $1c(a1)
+    lw t0, :T.RunLow(v0)
+    lw t1, :T.RunHigh(v0)
+    sw t0, $18(a1)
+    sw t1, $1c(a1)
     lw t0, :T.IntSwitches(v0)
     lw t1, :T.Switches(v0)
     lw t2, :T.Releases(v0)
@@ -1524,40 +1592,62 @@ fnc Do.ReferRun(EE a0, EE a1, EE a2)
 
 
 //------------------------------------------------------------------------------
-// ReferSystem(where to, room): status, timer width, two clocks that are not
-// counted, times out of idle, thread switches, 8 reserved words
+// ReferSystem(where to, room), from a thread or an interrupt: status (0 a thread
+// runs, 3 interrupts are off, 4 in an interrupt), timer width, idle time and kernel
+// time, times out of idle, thread switches, 8 reserved words. Nobody counts the two
+// times and the way out of idle: they stay 0. The reserved words are cleared as far
+// as there is room, the ones before them always take 32 bytes.
 //------------------------------------------------------------------------------
-fnc Do.ReferSystem(EE a0, EE a1)
+fnc ReferSystem(EE a0, EE a1) \s0,s1,s2
 {
-    if (a1 == zero)
+    s0 = a0
+    s1 = a1
+    sltiu t0, s1, 28
+    if (t0 != zero)
     {
         return -1
     }
 
-    for (t0 = 0; t0 < 64; t0 += 4)
+    addiu sp, sp, -$8
+    jal :CpuSuspend
+    addiu a0, sp, $10
+
+    s2 = v0
+    jal :InInterrupt
+    nop
+
+    addu t2, zero, zero
+    if (s2 != zero)
     {
-        slt t1, t0, a1
-        if (t1 == zero)
-        {
-            break
-        }
-
-        addu t2, zero, zero
-        if (t0 == 4)
-        {
-            addiu t2, zero, 32
-        }
-
-        if (t0 == $1c)
-        {
-            setreg t2, :SwitchCount
-            lw t2, $0(t2)
-        }
-
-        addu t1, a0, t0
-        sw t2, $0(t1)
+        addiu t2, zero, 3
     }
 
+    if (v0 != zero)
+    {
+        addiu t2, zero, 4
+    }
+
+    sw t2, $00(s0)
+    addiu t0, zero, 32
+    sw t0, $04(s0)
+    sw zero, $08(s0)
+    sw zero, $0c(s0)
+    sw zero, $10(s0)
+    sw zero, $14(s0)
+    sw zero, $18(s0)
+    setreg t0, :SwitchCount
+    lw t1, $0(t0)
+    sw t1, $1c(s0)
+    for (t0 = 32; t0 < s1; t0++)
+    {
+        addu t1, s0, t0
+        sb zero, $0(t1)
+    }
+
+    jal :CpuResume
+    lw a0, $10(sp)
+
+    addiu sp, sp, $8
     return 0
 }
 
@@ -1636,7 +1726,8 @@ fnc Do.ListIds(EE a0, EE a1, EE a2, EE a3) \s0,s1
 
 
 //------------------------------------------------------------------------------
-// Stopping the dispatch and suspending threads: not available
+// Stopping the dispatch and suspending threads: they have numbers,
+// but the answer is always -1
 //------------------------------------------------------------------------------
 NotThere:
     jr ra
@@ -1877,17 +1968,12 @@ fnc OnTime(EE a0) \s0
             }
             else
             {
-                sltiu t0, v0, 3686          // no more often than every 100 us
-                if (t0 != zero)
-                {
-                    addiu v0, zero, 3686
-                }
-
                 lw a1, :N.Low(s0)
                 lw a2, :N.High(s0)
                 addu a1, a1, v0
                 sltu t0, a1, v0
                 addu a2, a2, t0
+                call NotSooner()
                 call AddTimer(s0, a1, a2)
             }
         }
@@ -2006,11 +2092,6 @@ FromClock:
 fnc Do.Delay(EE a0) \s0,s1
 {
     s0 = a0
-    if (s0 == zero)
-    {
-        return 0
-    }
-
     addiu sp, sp, -$8
     jal :ToClock
     addiu a1, sp, $10
@@ -2041,6 +2122,36 @@ fnc AfterNow(void) \s0
     sltu t0, a1, v0
     addu a2, a2, v1
     addu a2, a2, t0
+    call NotSooner()
+}
+
+
+//------------------------------------------------------------------------------
+// NotSooner: a1, a2 = that time, or 200 us from now if it comes before. So threads
+// of lower priority get their turn even when one only waits for moments.
+//------------------------------------------------------------------------------
+fnc NotSooner(void) \s0,s1
+{
+    s0 = a1
+    s1 = a2
+    call ReadTime()
+    a1 = s0
+    a2 = s1
+    addiu t0, v0, 7373
+    sltu t1, t0, v0
+    addu t1, v1, t1                         // t1, t0 = the first time allowed
+    subu t2, a2, t1
+    if (t2 == zero)
+    {
+        sltu t3, a1, t0
+        subu t2, t2, t3
+    }
+
+    if (t2 < 0)
+    {
+        addu a1, t0, zero
+        addu a2, t1, zero
+    }
 }
 
 
@@ -3285,11 +3396,6 @@ GetPriority:
     beq zero, zero, :FromThread
     nop
 
-ReferSystem:
-    setreg t8, :Do.ReferSystem
-    beq zero, zero, :FromThread
-    nop
-
 ReferRun:
     setreg t8, :Do.ReferRun
     beq zero, zero, :FromThread
@@ -3523,7 +3629,7 @@ iReferVpl:
 Lib.thbase:
     hexcode $41c00000
     hexcode 0
-    hexcode $00000101
+    hexcode $00000102
     hexcode $61626874                       // "thbase"
     hexcode $00006573
     hexcode :Nothing                        // 0

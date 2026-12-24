@@ -639,6 +639,13 @@ fnc SleepThread(void)
         return v0
     }
 
+    lui t0, $8001
+    lw t0, :K.Nest(t0)
+    if (t0 != zero)
+    {
+        return -1                           // not from a handler, see WaitSema
+    }
+
     call BlockCurrent(1, 0)
 }
 

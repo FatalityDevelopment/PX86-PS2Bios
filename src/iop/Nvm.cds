@@ -171,24 +171,34 @@ fnc InitIlinkId(void)
 
 
 //------------------------------------------------------------------------------
-// The first block holds settings for PlayStation discs; it goes back unchanged
+// Reads the two settings blocks to V.Settings and V.CdResult. Returns the size of
+// the second one: 16.
 //------------------------------------------------------------------------------
-fnc InitSettings(void) \s0
+fnc ReadSettings(void) \s0
 {
-    call CdCommand($40, :SettingsRead, 3, :V.CdResult)
+    call CdCommand($40, :SettingsRead, 3, :V.CdStatus)
     call CdCommand($41, 0, 0, :V.Settings)
     call CdCommand($41, 0, 0, :V.CdResult)
     s0 = v0
-    addiu t0, zero, :V.CdResult
-    lb t1, $2(t0)
-    slt t1, t1, zero
-    if (t1 != zero)                         // already set up
+    call CdCommand($43, 0, 0, :V.CdStatus)
+    return s0
+}
+
+
+//------------------------------------------------------------------------------
+// The first block holds settings for PlayStation discs; it goes back unchanged
+//------------------------------------------------------------------------------
+fnc InitSettings(void)
+{
+    call ReadSettings()
+    if (v0 != 16)
     {
-        s0 = 0
+        return 0
     }
 
-    call CdCommand($43, 0, 0, :V.CdResult)
-    if (s0 != 16)
+    addiu t0, zero, :V.CdResult
+    lb t1, $2(t0)
+    if (t1 < 0)                             // already set up
     {
         return 0
     }
@@ -222,6 +232,103 @@ fnc InitRegion(void)
     }
 
     call CdCommand($3e, :RegionBlock, 15, :V.CdResult)
+}
+
+
+//==============================================================================
+// Settings for the EE
+//==============================================================================
+
+//------------------------------------------------------------------------------
+// The second settings block as it is in the NVM now, or the one above if that is
+// not set up or its sum is wrong
+//------------------------------------------------------------------------------
+fnc CurrentSettings(void)
+{
+    call ReadSettings()
+    if (v0 != 16)
+    {
+        return :SettingsBlock
+    }
+
+    addiu t0, zero, :V.CdResult
+    lb t1, $2(t0)
+    if (t1 >= 0)
+    {
+        return :SettingsBlock
+    }
+
+    addiu t2, t0, 15
+    addu t3, zero, zero
+
+    CurrentSettings.sum:
+        lbu t1, $0(t0)
+        addiu t0, t0, 1
+        bne t0, t2, :CurrentSettings.sum
+        addu t3, t3, t1
+
+    lbu t1, $0(t2)
+    andi t3, t3, $ff
+    if (t1 != t3)
+    {
+        return :SettingsBlock
+    }
+
+    return :V.CdResult
+}
+
+
+//------------------------------------------------------------------------------
+// Stores two words, as GetOsdConfigParam and GetOsdConfigParam2 give them:
+//   bits 0-4 as in the block's first byte (digital sound off, screen, component
+//   video, not Japanese), 13 version, 16 language, 21 time zone in minutes
+//   bits 12 summer time, 13 12 hour clock, 14 date format, 16 always 2, 24 language
+// The first word knows languages up to 7. For the others it says English and
+// version 2, which sends programs to the second word.
+//------------------------------------------------------------------------------
+fnc EeSettings(EE a0) \s0                               // address
+{
+    s0 = a0
+    call CurrentSettings()
+    lbu t0, $0(v0)
+    lbu t1, $1(v0)
+    lbu t2, $2(v0)
+    lbu t3, $3(v0)
+
+    andi t4, t1, $1f                        // language
+    andi t1, t1, $e0                        // version
+    sltiu t5, t4, 12
+    if (t5 == zero)                         // there is no such language
+    {
+        addiu t4, zero, 1
+    }
+
+    addu t5, t4, zero
+    sltiu t6, t4, 8
+    if (t6 == zero)
+    {
+        addiu t5, zero, 1
+        addiu t1, zero, $40
+    }
+
+    andi t0, t0, $1f
+    sll t1, t1, 8
+    or t0, t0, t1
+    sll t5, t5, 16
+    or t0, t0, t5
+    sll t3, t3, 21
+    or t0, t0, t3
+    sll t3, t2, 29                          // the upper 3 bits of the time zone
+    or t0, t0, t3
+    sw t0, $0(s0)
+
+    andi t2, t2, $78
+    sll t2, t2, 9
+    lui t1, 2
+    or t2, t2, t1
+    sll t4, t4, 24
+    or t2, t2, t4
+    sw t2, $4(s0)
 }
 
 string Text.IdStored "NVM: iLink ID stored\n"

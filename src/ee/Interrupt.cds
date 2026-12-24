@@ -1,8 +1,9 @@
 /*******************************************************************************
  EE kernel - interrupt handlers, DMA channels and alarms
 
- Handlers run on the interrupt stack in kernel mode with interrupts off. They may
- make system calls and may turn interrupts on again; the kernel then nests.
+ Handlers run on the interrupt stack in kernel mode with interrupts off, IE and
+ EIE of the status register both 0. They may make system calls, and ei alone turns
+ nothing on. One that sets IE too gets interrupts again; the kernel then nests.
  A handler that returns -1 stops the rest of its chain.
  ******************************************************************************/
 

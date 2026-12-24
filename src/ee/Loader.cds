@@ -286,8 +286,9 @@ fnc LoadExecPS2(EE a0, EE a1, EE a2) \s0,s1,s2          // path, argc, argv
     s0 = a0
     s1 = a1
     s2 = a2
-    lw t0, $0(a0)                           // "rom0"
-    if (t0 == $306d6f72)
+    lwr t0, $0(a0)
+    lwl t0, $3(a0)
+    if (t0 == $306d6f72)                    // "rom0"
     {
         addiu a0, s0, 5
         call LoadRomElf(a0)
@@ -299,30 +300,40 @@ fnc LoadExecPS2(EE a0, EE a1, EE a2) \s0,s1,s2          // path, argc, argv
         }
     }
 
-    setreg t0, $8001c400                    // argv: the path, then the arguments
-    sw s0, $0(t0)
-    daddu t1, zero, zero
+    call ListArgs(s0, s1, s2)
+    s1 = v0
+    call LoadRomElf(:Text.OpSystem)
+    daddu a0, v0, zero
+    setreg a3, $8001c400
+    call ExecPS2(a0, 0, s1, a3)
+}
 
-    LoadExecPS2.argument:
-        slt t2, t1, s1
-        beq t2, zero, :LoadExecPS2.start
-        slti t2, t1, 15
 
-        beq t2, zero, :LoadExecPS2.start
+//------------------------------------------------------------------------------
+// Makes the argv at $8001c400: the path, then up to 15 arguments. Returns argc.
+//------------------------------------------------------------------------------
+fnc ListArgs(EE a0, EE a1, EE a2)                       // path, argc, argv
+{
+    setreg t0, $8001c400
+    sw a0, $0(t0)
+    addiu v0, zero, 1
+
+    ListArgs.next:
+        slt t1, a1, v0
+        bne t1, zero, :ListArgs.end
+        slti t1, v0, 16
+
+        beq t1, zero, :ListArgs.end
         addiu t0, t0, 4
 
-        lw t2, $0(s2)
-        addiu s2, s2, 4
-        addiu t1, t1, 1
-        beq zero, zero, :LoadExecPS2.argument
-        sw t2, $0(t0)
+        lw t1, $0(a2)
+        addiu a2, a2, 4
+        addiu v0, v0, 1
+        beq zero, zero, :ListArgs.next
+        sw t1, $0(t0)
 
-    LoadExecPS2.start:
-        addiu s1, t1, 1
-        call LoadRomElf(:Text.OpSystem)
-        daddu a0, v0, zero
-        setreg a3, $8001c400
-        call ExecPS2(a0, 0, s1, a3)
+    ListArgs.end:
+        nop
 }
 
 

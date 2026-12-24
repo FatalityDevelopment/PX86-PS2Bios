@@ -1,4 +1,5 @@
 # IOP modules in the order they start, one name a line. Each comes from the disc's update image, or else from this ROM.
+SSBUSC
 TIMEMANI
 SYSCLIB
 THREADMAN

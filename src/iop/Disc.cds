@@ -19,7 +19,7 @@ define Req.Lsn              $60
 define Req.Count            $64             // sectors, 16 at most
 define Req.Data             $68             // EE address of the sectors
 define Req.Reply            $6c             // EE address of the reply
-define Req.Command          $7c             // the last word to arrive: 1 find, 2 read, 3 restart
+define Req.Command          $7c             // the last word to arrive: 1 find, 2 read, 3 restart, 4 settings
 
 
 //==============================================================================
@@ -711,6 +711,7 @@ Restart:                                    // a0 = command text
 // answer goes out through DMA channel 9: the sectors, then a reply of 4 words:
 //   find  first sector, size, sector size (0: no disc)
 //   read  1 if all sectors came
+//   settings  the two words for the EE kernel
 //------------------------------------------------------------------------------
 fnc DiscService(void) \s0,s1,s2,s3
 {
@@ -771,6 +772,12 @@ fnc DiscService(void) \s0,s1,s2,s3
         call ReadSectors(a0, a1)
         sw v0, $100(s0)
         lw s3, :Req.Count(s0)
+    }
+
+    if (s1 == 4)
+    {
+        addiu a0, s0, $100
+        call EeSettings(a0)
     }
 
     call SendReply(s0, s3)

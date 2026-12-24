@@ -112,9 +112,14 @@ KernelStart:                                // a0 = restart command, or 0 after 
         call DiscService()                  // the EE cannot send commands: stay available to OpSystem
     }
 
-    setreg t0, $bd000030                    // tell the EE that the IOP is up
-    setreg t1, $00040000
-    sw t1, $0(t0)
+    call QueryLibrary(:EesyncTable)
+    if (v0 == zero)                         // no EESYNC has told the EE that the IOP is up
+    {
+        setreg t0, $bd000030
+        setreg t1, $00040000
+        sw t1, $0(t0)
+    }
+
     call IntOn(1)
 
 
@@ -122,6 +127,13 @@ KernelStart:                                // a0 = restart command, or 0 after 
 Idle:
     beq zero, zero, :Idle
     nop
+
+EesyncTable:                                // library name for QueryLibrary
+    hexcode $41e00000
+    hexcode 0
+    hexcode $00000101
+    hexcode $79736565
+    hexcode $0000636e
 
 string Text.Banner "PX86 IOP kernel\n"
 string Text.Restart "IOP kernel: "

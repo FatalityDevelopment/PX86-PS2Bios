@@ -12,11 +12,14 @@
 
 define Sys.ExecPS2          $07
 define Sys.SetupThread      $3c
+define Sys.SetOsdConfig     $4a
 define Sys.SifStopDma       $6b
+define Sys.SetOsdConfig2    $6e
 define Sys.SifSetDma        $77
 define Sys.SifSetDChain     $78
 define Sys.SifSetReg        $79
 define Sys.SifGetReg        $7a
+define Sys.Unpack           $100
 
 define Req.Lsn              $60             // the request, as in src/iop/Disc.cds
 define Req.Count            $64
@@ -71,6 +74,7 @@ fnc Main(void) \s0,s1
 
     if (t1 != $6f726463)                    // "cdro": LoadExecPS2() of a program on the disc
     {
+        call ReadSettings()
         call ReadBootPath()
         if (v0 == zero)
         {
@@ -317,6 +321,27 @@ fnc RestartIop(void) \s0
 string Text.Modules "rom0:UDNL"
 
 
+//------------------------------------------------------------------------------
+// Gives the EE kernel the settings that are in the NVM now. They stay there when
+// programs follow each other. After LoadExecPS2() of a program on the disc this is
+// not done again, so that what a program set itself also stays.
+//------------------------------------------------------------------------------
+fnc ReadSettings(void)
+{
+    call Request(4)
+    setreg a0, :Reply
+    addiu v1, zero, :Sys.SetOsdConfig
+    syscall
+
+    setreg a0, :Reply
+    addiu a0, a0, 4
+    addiu a1, zero, 4
+    daddu a2, zero, zero
+    addiu v1, zero, :Sys.SetOsdConfig2
+    syscall
+}
+
+
 //==============================================================================
 // Disc
 //==============================================================================
@@ -446,7 +471,7 @@ BootPath:
 //==============================================================================
 
 //------------------------------------------------------------------------------
-// Loads the segments of an executable on the disc. Returns its entry point, or 0.
+// Loads an executable on the disc, or one that is packed. Returns its entry point, or 0.
 //------------------------------------------------------------------------------
 fnc LoadProgram(EE a0) \s0,s1,s2                        // path
 {
@@ -457,6 +482,7 @@ fnc LoadProgram(EE a0) \s0,s1,s2                        // path
     }
 
     s0 = v0
+    s1 = v1
     call ReadSectors(s0, 1)
     if (v0 == zero)
     {
@@ -468,6 +494,12 @@ fnc LoadProgram(EE a0) \s0,s1,s2                        // path
     call Copy(a0, a1, 2048)
     setreg t0, :Header
     lw t1, $0(t0)
+    if (t1 == $315a4443)                    // "CDZ1"
+    {
+        call LoadPacked(s0, s1)
+        return v0
+    }
+
     if (t1 != $464c457f)                    // "\x7fELF"
     {
         return 0
@@ -494,6 +526,151 @@ fnc LoadProgram(EE a0) \s0,s1,s2                        // path
 
     setreg t0, :Header
     lw v0, $18(t0)
+}
+
+
+//------------------------------------------------------------------------------
+// Loads a packed program: reads the file to a place where the program does not come,
+// and unpacks it. Info and sections are described in src/ee/Extended.cds. Returns the
+// entry point, or 0.
+//------------------------------------------------------------------------------
+fnc LoadPacked(EE a0, EE a1) \s0,s1                     // first sector, size
+{
+    s0 = a0
+    setreg t0, :Header
+    lw t1, $4(t0)                           // entry; 0: this is a file, no program
+    lw t2, $8(t0)
+    beq t1, zero, :LoadPacked.bad
+    addiu t2, t2, -1
+
+    sltiu t2, t2, 127                       // their descriptions fit in the first sector
+    beq t2, zero, :LoadPacked.bad
+    nop
+
+    call FindRoom(a1)
+    s1 = v0
+    beq s1, zero, :LoadPacked.bad
+    nop
+
+    setreg t0, :Whole                       // the file as one segment
+    sw s1, $8(t0)
+    sw a1, $10(t0)
+    sw a1, $14(t0)
+    call LoadSegment(s0, t0)
+    beq v0, zero, :LoadPacked.bad
+    nop
+
+    daddu a0, zero, zero                    // the blob follows the info
+    daddu a1, s1, zero
+    daddu a2, zero, zero
+    addiu v1, zero, :Sys.Unpack
+    syscall
+
+    addiu t0, zero, -1
+    beq v0, t0, :LoadPacked.bad
+    nop
+
+    return v0
+
+    LoadPacked.bad:
+        return 0
+}
+
+Whole:                                      // a program header, see LoadSegment
+    addradd $20
+
+
+//------------------------------------------------------------------------------
+// Looks for room for a packed file of a0 bytes: at the end of memory, or else right
+// below one of the program's sections. Returns the address, or 0 if there is none, a
+// section lies outside the memory for programs or the file is too short for them.
+// Keeps a0 and a1.
+//------------------------------------------------------------------------------
+fnc FindRoom(EE a0)
+{
+    setreg t0, :Header
+    lw t1, $8(t0)
+    sll t1, t1, 4
+    addiu t0, t0, $10                       // sections, t0 to t1
+    addu t1, t0, t1
+    lui t8, $0010                           // memory for programs, t8 to t9
+    lui t9, $0200
+    daddu t2, t0, zero
+    subu v1, t1, t0
+    addiu v1, v1, $10                       // where the data of the next section is in the file
+
+    FindRoom.check:
+        lw t3, $0(t2)
+        lw t4, $c(t2)
+        sltu t5, t3, t8
+        bne t5, zero, :FindRoom.none
+        sltu t5, t9, t3
+
+        bne t5, zero, :FindRoom.none
+        subu t5, t9, t3
+
+        sltu t5, t5, t4
+        bne t5, zero, :FindRoom.none
+        lw t5, $8(t2)
+
+        sltu t5, t4, t5
+        bne t5, zero, :FindRoom.none
+        lw t5, $4(t2)
+
+        sltu t6, a0, t5
+        bne t6, zero, :FindRoom.none
+        addiu t5, t5, 15
+
+        srl t5, t5, 4
+        sll t5, t5, 4
+        addu v1, v1, t5
+        sltu t6, a0, v1
+        bne t6, zero, :FindRoom.none
+        addiu t2, t2, $10
+
+        bne t2, t1, :FindRoom.check
+        nop
+
+    daddu t2, t0, zero
+    daddu t3, t9, zero                      // where the file would end
+
+    FindRoom.try:
+        subu t4, t3, t8
+        sltu t4, t4, a0
+        bne t4, zero, :FindRoom.next
+        subu v0, t3, a0
+
+        srl v0, v0, 4
+        sll v0, v0, 4
+        sltu t4, v0, t8
+        bne t4, zero, :FindRoom.next
+        daddu t5, t0, zero
+
+    FindRoom.section:                       // free of each section?
+        lw t6, $0(t5)
+        lw t7, $c(t5)
+        addu t7, t6, t7
+        sltu t6, t6, t3
+        sltu t7, v0, t7
+        and t6, t6, t7
+        bne t6, zero, :FindRoom.next
+        addiu t5, t5, $10
+
+        bne t5, t1, :FindRoom.section
+        nop
+
+        return v0
+
+    FindRoom.next:
+        beq t2, t1, :FindRoom.none
+        nop
+
+        lw t3, $0(t2)
+        beq zero, zero, :FindRoom.try
+        addiu t2, t2, $10
+
+    FindRoom.none:
+        return 0
 }
 
 

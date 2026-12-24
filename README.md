@@ -56,7 +56,7 @@ below every other thread. Time comes from one 32 bit hardware timer, which `TIME
 
 `SIFMAN` (library sifman) sends to the EE through DMA channel 9. Requests collect in one of two tables of 32 entries while
 the channel sends the other. `SIFCMD` (library sifcmd) receives the EE's packets through channel 10, hands each to the
-function for its command, and has the remote calls in both directions. Also:
+function for its command, and has the remote calls in both directions:
 
 - When two callers use one server at once, both get their own answer.
 - Functions that wait for the end of a transfer always run in order.
@@ -67,10 +67,9 @@ function for its command, and has the remote calls in both directions. Also:
 load one after the other. `LOADFILE` and `FILEIO` answer the common EE library, for programs that bring no
 modules. Games with a newer library bring the two modules that belong to it: they talk to `FILEIO` in another way, and stop when
 `LOADFILE` does not have exactly their version. Ours cannot stand in for those.
-How they work:
 
 - What a program writes to `tty` appears on the serial port.
-- `LOADFILE` answers for a program file that is cut off, instead of never. It does not answer the question for its version.
+- `LOADFILE` answers for a program file that is cut off. It does not answer the question for its version.
 
 Programs on the EE find IOP libraries by reading IOP memory from `$800`. `src/iop/Kernel.cds` keeps the module records, the
 tables of sysmem and loadcore and loadcore's data in the places they expect.

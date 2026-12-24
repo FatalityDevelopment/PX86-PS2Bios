@@ -2,6 +2,8 @@
  IOP kernel - memory layout and structures
 
  $0000  exception vectors, code and constants (IopKernel.bin, under $5000)
+ $0800  tables that programs on the EE look for, see Kernel.cds
+ $0940  V.Core to V.ModuleIndex, also read by programs on the EE
  $5000  variables          (V.* are addresses: lw t0, :V.Nest(zero))
  $5800  memory block nodes 576 of $10
  $8000  interrupt stack, down from $9000
@@ -17,11 +19,11 @@ define V.MemSpare           $5010
 define V.Booting            $5014
 define V.CallbackCount      $5018
 define V.VblankEvent        $501c
-define V.Core               $5020           // the structure GetLoadcoreInternalData returns
-define V.Pending            $5028           // import tables whose library is not there yet
-define V.ModuleList         $5030
-define V.ModuleCount        $5034
-define V.ModuleIndex        $5038
+define V.Core               $0940           // the structure GetLoadcoreInternalData returns
+define V.Pending            $0948           // import tables whose library is not there yet
+define V.ModuleList         $0950
+define V.ModuleCount        $0954
+define V.ModuleIndex        $0958
 define V.DefaultHandler     $503c
 define V.Exceptions         $5040           // first handler of each of the 16 causes
 define V.BootModes          $5080
@@ -57,6 +59,7 @@ define Mem.Used             $c
 define Mod.Next             $00
 define Mod.Name             $04
 define Mod.Version          $08
+define Mod.State            $0a             // 3 = it stays; $13 = it stays and can be stopped
 define Mod.Id               $0c
 define Mod.Entry            $10
 define Mod.Gp               $14

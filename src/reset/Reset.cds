@@ -203,6 +203,25 @@ RomDirectory:
     hexcode 0
     hexcode :Sifcmd.size
 
+    print "IOMAN"
+    hexcode 0
+    hexcode :Ioman.size
+
+    print "MODLOAD"
+    hexcode 0
+    hexcode :Modload.size
+
+    print "ROMDRV"
+    hexcode 0
+    hexcode :Romdrv.size
+
+    print "LOADFILE"
+    hexcode :Loadfile.size
+
+    print "FILEIO"
+    hexcode 0
+    hexcode :Fileio.size
+
     hexcode 0
     hexcode 0
     hexcode 0
@@ -230,3 +249,8 @@ resource %next Threadman "THREADMAN.irx"
 resource %next Stdio "STDIO.irx"
 resource %next Sifman "SIFMAN.irx"
 resource %next Sifcmd "SIFCMD.irx"
+resource %next Ioman "IOMAN.irx"
+resource %next Modload "MODLOAD.irx"
+resource %next Romdrv "ROMDRV.irx"
+resource %next Loadfile "LOADFILE.irx"
+resource %next Fileio "FILEIO.irx"

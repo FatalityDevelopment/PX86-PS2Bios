@@ -1,72 +1,13 @@
 /*******************************************************************************
  IOP kernel - library tables. An entry is found by its place, counted from 0.
- Places without a function lead to Nothing, which returns 0.
+ Places without a function lead to Nothing, which returns 0. The tables of sysmem and
+ loadcore have fixed places, see Kernel.cds.
  ******************************************************************************/
 
 
 //==============================================================================
 // Library tables
 //==============================================================================
-
-Lib.sysmem:
-    hexcode $41c00000
-    hexcode 0
-    hexcode $00000103
-    hexcode $6d737973                       // "sysmem"
-    hexcode $00006d65
-    hexcode :Nothing                        // 0
-    hexcode :Nothing                        // 1
-    hexcode :Nothing                        // 2
-    hexcode :SysmemData                     // 3
-    hexcode :AllocMemory                    // 4
-    hexcode :FreeMemory                     // 5
-    hexcode :MemorySize                     // 6
-    hexcode :MaxFreeMemory                  // 7
-    hexcode :TotalFreeMemory                // 8
-    hexcode :BlockAddress                   // 9
-    hexcode :BlockSize                      // 10
-    hexcode :Nothing                        // 11
-    hexcode :Nothing                        // 12
-    hexcode :Nothing                        // 13
-    hexcode :Kprintf                        // 14
-    hexcode :Nothing                        // 15
-    hexcode 0
-
-Lib.loadcore:
-    hexcode $41c00000
-    hexcode 0
-    hexcode $00000103
-    hexcode $64616f6c                       // "loadcore"
-    hexcode $65726f63
-    hexcode :Nothing                        // 0
-    hexcode :Nothing                        // 1
-    hexcode :Nothing                        // 2
-    hexcode :LoadcoreData                   // 3
-    hexcode :Nothing                        // 4
-    hexcode :Nothing                        // 5
-    hexcode :RegisterLibrary                // 6
-    hexcode :ReleaseLibrary                 // 7
-    hexcode :LinkLibraries                  // 8
-    hexcode :UnlinkLibraries                // 9
-    hexcode :RegisterManualLibrary          // 10
-    hexcode :QueryLibrary                   // 11
-    hexcode :QueryBootMode                  // 12
-    hexcode :RegisterBootMode               // 13
-    hexcode :LockLink                       // 14
-    hexcode :UnlockLink                     // 15
-    hexcode :RegisterModule                 // 16
-    hexcode :ReleaseModule                  // 17
-    hexcode :Nothing                        // 18
-    hexcode :Nothing                        // 19
-    hexcode :AddCallback                    // 20
-    hexcode :Nothing                        // 21
-    hexcode :ProbeExecutable                // 22
-    hexcode :LoadExecutable                 // 23
-    hexcode :FindModule                     // 24
-    hexcode :Nothing                        // 25
-    hexcode :Nothing                        // 26
-    hexcode :Nothing                        // 27
-    hexcode 0
 
 Lib.intrman:
     hexcode $41c00000

@@ -7,10 +7,11 @@
 // Libraries
 //==============================================================================
 
-fnc LoadcoreData(void)
-{
-    setreg v0, :V.Core
-}
+LoadcoreData:                               // programs on the EE read the address out of these two
+    lui v0, 0
+    addiu v0, v0, :V.Core
+    jr ra
+    nop
 
 
 //------------------------------------------------------------------------------
@@ -410,8 +411,10 @@ fnc RegisterModule(EE a0)
         t0 = t1
     }
 
-    sw a0, $0(t0)
     sw zero, $0(a0)
+    sw a0, $0(t0)
+    lw t0, :V.ModuleList(zero)
+    sw t0, :Module.loadcore(zero)
 }
 
 
@@ -437,6 +440,8 @@ fnc ReleaseModule(EE a0)
 
     lw t1, $0(a0)
     sw t1, $0(t0)
+    lw t0, :V.ModuleList(zero)
+    sw t0, :Module.loadcore(zero)
     lw t0, :V.ModuleCount(zero)
     addiu t0, t0, -1
     sw t0, :V.ModuleCount(zero)
@@ -770,6 +775,10 @@ fnc LoadModule(EE a0) \s0,s1,s2
         return 0
     }
 
+    andi t0, v0, 2
+    sll t0, t0, 3
+    addiu t0, t0, 3
+    sh t0, :Mod.State(s2)
     srl a0, v0, 2
     sll a0, a0, 2
     if (a0 != zero)

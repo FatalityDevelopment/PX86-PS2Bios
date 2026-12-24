@@ -128,6 +128,117 @@ string Text.Restart "IOP kernel: "
 
 
 //==============================================================================
+// Fixed places. Programs on the EE find the IOP's libraries by reading $800 to
+// $4800: $800 is the first module record, the second one is loadcore's. The table
+// of loadcore lies within the last $200 bytes of its text, its first word leads to
+// the table of sysmem at $830, and its function 3 starts with the two instructions
+// that load the address of loadcore's data.
+//==============================================================================
+
+address $00000800
+
+Module.sysmem:                              // module record
+    hexcode :Module.loadcore
+    hexcode :Text.sysmem
+    hexcode $00030103                       // version 1.3, stays
+    hexcode 0                               // no number: the kernel is not in the module list
+    hexcode :KernelStart
+    hexcode 0
+    hexcode $400                            // text: the kernel up to here
+    hexcode $400
+    hexcode 0
+    hexcode 0
+
+address $00000830
+
+Lib.sysmem:
+    hexcode $41c00000
+    hexcode 0
+    hexcode $00000103
+    hexcode $6d737973                       // "sysmem"
+    hexcode $00006d65
+    hexcode :Nothing                        // 0
+    hexcode :Nothing                        // 1
+    hexcode :Nothing                        // 2
+    hexcode :SysmemData                     // 3
+    hexcode :AllocMemory                    // 4
+    hexcode :FreeMemory                     // 5
+    hexcode :MemorySize                     // 6
+    hexcode :MaxFreeMemory                  // 7
+    hexcode :TotalFreeMemory                // 8
+    hexcode :BlockAddress                   // 9
+    hexcode :BlockSize                      // 10
+    hexcode :Nothing                        // 11
+    hexcode :Nothing                        // 12
+    hexcode :Nothing                        // 13
+    hexcode :Kprintf                        // 14
+    hexcode :Nothing                        // 15
+    hexcode 0
+
+Lib.loadcore:
+    hexcode $41c00000
+    hexcode 0
+    hexcode $00000103
+    hexcode $64616f6c                       // "loadcore"
+    hexcode $65726f63
+    hexcode :Nothing                        // 0
+    hexcode :Nothing                        // 1
+    hexcode :Nothing                        // 2
+    hexcode :LoadcoreData                   // 3
+    hexcode :Nothing                        // 4
+    hexcode :Nothing                        // 5
+    hexcode :RegisterLibrary                // 6
+    hexcode :ReleaseLibrary                 // 7
+    hexcode :LinkLibraries                  // 8
+    hexcode :UnlinkLibraries                // 9
+    hexcode :RegisterManualLibrary          // 10
+    hexcode :QueryLibrary                   // 11
+    hexcode :QueryBootMode                  // 12
+    hexcode :RegisterBootMode               // 13
+    hexcode :LockLink                       // 14
+    hexcode :UnlockLink                     // 15
+    hexcode :RegisterModule                 // 16
+    hexcode :ReleaseModule                  // 17
+    hexcode :Nothing                        // 18
+    hexcode :Nothing                        // 19
+    hexcode :AddCallback                    // 20
+    hexcode :Nothing                        // 21
+    hexcode :ProbeExecutable                // 22
+    hexcode :LoadExecutable                 // 23
+    hexcode :FindModule                     // 24
+    hexcode :Nothing                        // 25
+    hexcode :Nothing                        // 26
+    hexcode :Nothing                        // 27
+    hexcode 0
+
+Module.loadcore:                            // module record; the loaded modules follow
+    hexcode 0
+    hexcode :Text.loadcore
+    hexcode $00030103                       // version 1.3, stays
+    hexcode 0                               // no number: the kernel is not in the module list
+    hexcode :KernelStart
+    hexcode 0
+    hexcode $800                            // text: up to the end of the tables
+    hexcode $110
+    hexcode 0
+    hexcode 0
+
+address $00000940                           // V.Core to V.ModuleIndex
+
+hexcode 0
+hexcode 0
+hexcode 0
+hexcode 0
+hexcode 0
+hexcode 0
+hexcode 0
+hexcode 0
+
+string Text.sysmem "System_Memory_Manager"
+string Text.loadcore "Module_Manager"
+
+
+//==============================================================================
 // Exceptions
 //==============================================================================
 

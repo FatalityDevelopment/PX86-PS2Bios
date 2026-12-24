@@ -26,16 +26,16 @@ ROM file names have at most 9 characters, so `OpSystem.elf` is stored as `OPSYST
 | `src/reset` | reset vector, ROM directory and file list |
 | `src/ee` | EE kernel: threads, semaphores, interrupts, alarms, SIF, TLB, program loading |
 | `src/iop` | IOP kernel: sysmem, loadcore, intrman, dmacman, heaplib, vblank, secrman, excepman; NVM setup |
-| `src/modules` | IOP modules in ROM: `TIMEMANI` (hardware timers), `SYSCLIB` (memory, text, numbers, printf), `THREADMAN` (threads), `STDIO`, `SIFMAN` (transfers to the EE) and `SIFCMD` (commands and remote calls) |
+| `src/modules` | IOP modules in ROM: `TIMEMANI` (hardware timers), `SYSCLIB` (memory, text, numbers, printf), `THREADMAN` (threads), `STDIO`, `SIFMAN` (transfers to the EE), `SIFCMD` (commands and remote calls), `IOMAN` (files and devices), `MODLOAD` (loads modules), `ROMDRV` (device rom0), `LOADFILE` and `FILEIO` (modules, programs, files and IOP memory for the EE) |
 | `src/opsystem` | the program that runs after boot |
 
 ## Starting discs
 
 - The EE cannot reach the drive, so OpSystem asks the IOP kernel to find and read files (`DiscService` in `src/iop/Disc.cds`).
   Requests and answers travel over the SIF's DMA channels.
-- Games expect the IOP libraries for threads, files, SIF and CD/DVD to be running already. The ROM has `TIMEMANI`,
-  `SYSCLIB`, `THREADMAN`, `STDIO`, `SIFMAN` and `SIFCMD` so far, so it loads the rest from the first update image (`IOPRP*.IMG` or `DNAS*.IMG`) on the
-  disc, at run time. The ROM file holds no Sony modules.
+- Games expect the IOP libraries for threads, files, SIF and CD/DVD to be running already. The ROM has the
+  modules listed above so far. It loads the rest, such as CD/DVD, from the first update image (`IOPRP*.IMG` or
+  `DNAS*.IMG`) on the disc, at run time. The ROM file holds no Sony modules.
 - `src/reset/IopConf.txt` gives the modules and their order. Each comes from the image, or else from ROM if it is there.
 - When a game restarts the IOP (`rom0:UDNL cdrom0:\...\IOPRP300.IMG;1`), the IOP kernel starts again with that image.
 - `LoadExecPS2()` of a program on the disc goes through OpSystem too; the program gets its path and arguments.
@@ -62,6 +62,18 @@ function for its command, and has the remote calls in both directions. Also:
 - Functions that wait for the end of a transfer always run in order.
 - Asking for an interrupt in the middle of a request does nothing; it would cut off the rest of the request.
 - A request without parts is refused.
+
+`IOMAN` has 32 files and 16 devices; files 0 and 1 are the serial port. `MODLOAD` does its work on one thread, so modules
+load one after the other. `LOADFILE` and `FILEIO` answer the common EE library, for programs that bring no
+modules. Games with a newer library bring the two modules that belong to it: they talk to `FILEIO` in another way, and stop when
+`LOADFILE` does not have exactly their version. Ours cannot stand in for those.
+How they work:
+
+- What a program writes to `tty` appears on the serial port.
+- `LOADFILE` answers for a program file that is cut off, instead of never. It does not answer the question for its version.
+
+Programs on the EE find IOP libraries by reading IOP memory from `$800`. `src/iop/Kernel.cds` keeps the module records, the
+tables of sysmem and loadcore and loadcore's data in the places they expect.
 
 ## Console ID and settings
 

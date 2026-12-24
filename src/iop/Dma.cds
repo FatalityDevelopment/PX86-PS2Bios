@@ -123,6 +123,9 @@ fnc DmaRequest(EE a0, EE a1, EE a2, EE a3)
     or a3, a3, a2
     sw a3, $4(v1)
     andi t0, t0, 1
+    sltiu t1, t0, 1
+    sll t1, t1, 30                          // to memory: also bit 30, SIO2 needs it
+    or t0, t0, t1
     ori t0, t0, $200
     sw t0, $8(v1)
     return 1

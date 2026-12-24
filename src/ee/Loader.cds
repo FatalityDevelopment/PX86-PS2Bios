@@ -26,15 +26,17 @@ StartOpSystem:
 
     daddu a0, v0, zero                      // entry
     daddu a1, zero, zero                    // gp: set by the program itself
-    addiu a2, zero, 1                       // argc
+    addiu a2, zero, 2                       // argc
     setreg a3, :OpSystemArgv
     addiu v1, zero, 7                       // ExecPS2
     syscall
 
 OpSystemArgv:
     hexcode :Text.OpSystemPath
+    hexcode :Text.PowerOn                   // only here: after a game OpSystem gets no arguments
 
 string Text.OpSystemPath "rom0:OPSYSTEM"
+string Text.PowerOn "PowerOn"
 string Text.OpSystem "OPSYSTEM"
 string Text.Loader "LOADER"
 string Text.Banner "PX86 EE kernel\n"

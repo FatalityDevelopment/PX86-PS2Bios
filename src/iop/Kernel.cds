@@ -65,6 +65,7 @@ KernelStart:                                // a0 = restart command, or 0 after 
     sw zero, $1484(t0)
     sw zero, $1494(t0)
     sw zero, $14a4(t0)
+    sw zero, $1604(t0)                      // USB: it writes to memory by itself
     addiu t2, zero, $401                    // interrupts on in the processor, held by $1078
     mtc0 t2, status
     addiu t0, zero, 1

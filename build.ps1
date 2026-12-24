@@ -27,7 +27,7 @@ $OpSystem = (Resolve-Path $OpSystem).Path; $Compiler = (Resolve-Path $Compiler).
 $parts = if ($Configuration -eq 'Release') { Join-Path ([IO.Path]::GetTempPath()) "px86_ps2bios_$([Guid]::NewGuid().ToString('N'))" } else { $out }
 $folders = 'ee', 'iop', 'modules', 'opsystem', 'loader', 'reset'
 foreach ($folder in $folders) {
-    if (Test-Path "$parts\$folder") { Remove-Item -Recurse "$parts\$folder" }
+    if (Test-Path "$parts\$folder") { Remove-Item -Recurse "$parts\$folder\*" }     # another program may have the folder open
     New-Item -ItemType Directory -Force "$parts\$folder" | Out-Null
 }
 New-Item -ItemType Directory -Force $out | Out-Null

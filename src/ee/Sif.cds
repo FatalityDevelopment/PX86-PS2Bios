@@ -77,8 +77,7 @@ fnc SifSetDma(EE a0, EE a1) \s0,s1,s2,s3                // transfers, count
         }
 
         sw t4, $10(t0)
-        addiu t6, t1, 3
-        srl t6, t6, 2
+        sll t6, t2, 2                       // words: all of the quadwords, the IOP's channel counts in fours
         sw t6, $14(t0)
         sw zero, $18(t0)
         sw zero, $1c(t0)

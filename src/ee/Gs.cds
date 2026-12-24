@@ -40,7 +40,7 @@ fnc SetGsCrt(EE a0, EE a1, EE a2)                       // interlace, mode, fiel
         lwu t3, -$4(t0)
         dsll32 t3, t3, 0
         or t2, t2, t3
-        sd t2, $70(t1)                      // SYNCV
+        sd t2, $60(t1)                      // SYNCV
 
         lwu t2, -$14(t0)
         sd t2, $30(t1)                      // SRFSH

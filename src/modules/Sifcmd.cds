@@ -49,6 +49,17 @@ fnc Start(void) \s0
     addiu t0, zero, 32
     sw t0, :V.SystemCount(s0)
 
+    setreg a0, :AbsentParam
+    jal :CreateThread
+    nop
+
+    blez v0, :Start.full
+    sw v0, :V.AbsentThread(s0)
+
+    addu a0, v0, zero
+    jal :StartThread
+    addu a1, zero, zero
+
     addiu a0, zero, :Irq.Sif1
     addiu a1, zero, 1
     setreg a2, :OnReceived
@@ -67,7 +78,17 @@ fnc Start(void) \s0
     nop
 
     return 0
+
+    Start.full:                             // no memory for the thread
+        return 1
 }
+
+AbsentParam:                                // attributes, option, entry, stack size, priority
+    hexcode $02000000
+    hexcode 0
+    hexcode :AnswerAbsent
+    hexcode $400
+    hexcode $7e                             // the lowest
 
 
 //------------------------------------------------------------------------------
@@ -127,7 +148,7 @@ define Event.Commands   $100                // the EE said where it receives
 define Event.Calls      $800                // the EE is ready for remote calls
 
 V:
-    addradd 60
+    addradd 68
 
 define V.Event          $00
 define V.EeBuffer       $04                 // where the EE receives packets
@@ -141,6 +162,9 @@ define V.CallsReady     $20                 // InitRpc was here
 define V.CallNumber     $24                 // of the last call that went out
 define V.Reply          $28                 // next place in Replies
 define V.Queues         $2c                 // first queue of servers
+define V.AbsentThread   $30                 // answers for servers that are not there
+define V.AbsentIn       $34                 // next place in Absent: OnBind's
+define V.AbsentOut      $38                 // and the thread's
 
 SystemHandlers:                             // function, argument
     hexcode :OnChangeAddress                // 0
@@ -1256,57 +1280,143 @@ fnc NewReply(void) \s0
 
 
 //------------------------------------------------------------------------------
-// Interrupt: the EE looks for a server
+// Interrupt: the EE looks for a server. If it is there, the answer goes out now. If not,
+// AnswerAbsent answers: a program that asks again at once would otherwise keep the IOP in
+// interrupts, and the module with the server could never start.
 //------------------------------------------------------------------------------
 fnc OnBind(EE a0) \s0
 {
     s0 = a0
-    call NewReply()
-    lw t0, :P.Address(s0)
-    sw t0, :P.Address(v0)
-    lw t0, :P.Client(s0)
-    sw t0, :P.Client(v0)
-    setreg t0, :Cmd.Bind
-    sw t0, :End.Command(v0)
+    lw a0, :Bind.Server(s0)
+    call FindServer(a0)
+    setreg t0, :V
+    lw t1, :V.AbsentIn(t0)
+    if (v0 == zero)
+    {
+        lw t2, :V.AbsentOut(t0)
+        subu t2, t1, t2
+        sltiu t2, t2, 32
+        if (t2 != zero)
+        {
+            addiu t2, t1, 1
+            sw t2, :V.AbsentIn(t0)
+            andi t1, t1, 31
+            sll t1, t1, 4
+            setreg t2, :Absent
+            addu t1, t1, t2
+            lw t2, :P.Address(s0)
+            sw t2, $0(t1)
+            lw t2, :P.Client(s0)
+            sw t2, $4(t1)
+            lw t2, :Bind.Server(s0)
+            sw t2, $8(t1)
+            jal :iWakeupThread
+            lw a0, :V.AbsentThread(t0)
 
-    lw t3, :Bind.Server(s0)
+            return 0
+        }
+    }
+
+    lw a0, :P.Address(s0)
+    lw a1, :P.Client(s0)
+    call AnswerBind(a0, a1, v0)
+}
+
+
+//------------------------------------------------------------------------------
+// The thread for servers that were not there. It has the lowest priority, so it only runs
+// when no other thread has work, and it looks once more: the server may be there by now.
+//------------------------------------------------------------------------------
+fnc AnswerAbsent(void) \s0
+{
+    while (1)
+    {
+        jal :SleepThread
+        nop
+
+        setreg s0, :V                       // one wakeup for each question
+        lw t0, :V.AbsentOut(s0)
+        andi t0, t0, 31
+        sll t0, t0, 4
+        setreg t1, :Absent
+        addu s0, t0, t1
+
+        addiu sp, sp, -$18
+        jal :CpuSuspend
+        addiu a0, sp, $10
+
+        lw a0, $8(s0)
+        call FindServer(a0)
+        lw a0, $0(s0)
+        lw a1, $4(s0)
+        setreg t0, :V
+        lw t1, :V.AbsentOut(t0)
+        addiu t1, t1, 1
+        sw t1, :V.AbsentOut(t0)
+        call AnswerBind(a0, a1, v0)
+
+        jal :CpuResume
+        lw a0, $10(sp)
+
+        addiu sp, sp, $18
+    }
+}
+
+
+//------------------------------------------------------------------------------
+// The server with this number, or 0; interrupts are off
+//------------------------------------------------------------------------------
+fnc FindServer(EE a0)
+{
     setreg t0, :V
     lw t0, :V.Queues(t0)
+    while (t0 != zero)
+    {
+        lw v0, :Q.Servers(t0)
+        while (v0 != zero)
+        {
+            lw t1, :S.Id(v0)
+            if (t1 == a0)
+            {
+                return v0
+            }
 
-    OnBind.queue:
-        beq t0, zero, :OnBind.send
-        nop
+            lw v0, :S.Link(v0)
+        }
 
-        lw t1, :Q.Servers(t0)
-
-    OnBind.server:
-        beq t1, zero, :OnBind.next
-        lw t2, :S.Id(t1)
-
-        beq t2, t3, :OnBind.found
-        nop
-
-        beq zero, zero, :OnBind.server
-        lw t1, :S.Link(t1)
-
-    OnBind.next:
-        beq zero, zero, :OnBind.queue
         lw t0, :Q.Next(t0)
+    }
 
-    OnBind.found:
-        sw t1, :End.Server(v0)
-        lw t2, :S.Buffer(t1)
-        sw t2, :End.Buffer(v0)
-        lw t2, :S.CancelBuffer(t1)
-        sw t2, :End.CancelBuffer(v0)
+    return 0
+}
 
-    OnBind.send:
-        setreg a0, :Cmd.End
-        addu a1, v0, zero
-        addiu a2, zero, $40
-        addu t5, zero, zero
-        jal :SendPacket
-        addu t6, zero, zero
+
+//------------------------------------------------------------------------------
+fnc AnswerBind(EE a0, EE a1, EE a2) \s0,s1,s2           // packet of the EE, its client, server or 0
+{
+    s0 = a0
+    s1 = a1
+    s2 = a2
+    call NewReply()
+    sw s0, :P.Address(v0)
+    sw s1, :P.Client(v0)
+    setreg t0, :Cmd.Bind
+    sw t0, :End.Command(v0)
+    if (s2 != zero)
+    {
+        sw s2, :End.Server(v0)
+        lw t0, :S.Buffer(s2)
+        sw t0, :End.Buffer(v0)
+        lw t0, :S.CancelBuffer(s2)
+        sw t0, :End.CancelBuffer(v0)
+    }
+
+    setreg a0, :Cmd.End
+    addu a1, v0, zero
+    addiu a2, zero, $40
+    addu t5, zero, zero
+    jal :SendPacket
+    addu t6, zero, zero
 }
 
 
@@ -1415,6 +1525,9 @@ Packets:                                    // 32 for requests to the EE
 Replies:                                    // 64 for answers
     addradd 4092
 
+Absent:                                     // 32 questions: packet, client, server
+    addradd 508
+
 
 //==============================================================================
 // Imports: magic, link, version, name, then a stub for each function
@@ -1473,6 +1586,14 @@ CpuResume:
     hexcode $00000101
     hexcode $61626874                       // "thbase"
     hexcode $00006573
+
+CreateThread:
+    hexcode $03e00008
+    hexcode $24000004
+
+StartThread:
+    hexcode $03e00008
+    hexcode $24000006
 
 SleepThread:
     hexcode $03e00008

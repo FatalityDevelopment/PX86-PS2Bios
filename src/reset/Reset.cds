@@ -206,9 +206,9 @@ print "0100AC20261223\n"
 
 address $bfc00c10
 
-resource %next EeKernel "build/EeKernel.bin"
-resource %next IopKernel "build/IopKernel.bin"
-resource %next IopConf "src/reset/IopConf.txt"
-resource %next OpSystem "build/OpSystem.elf"
-resource %next Sysclib "build/SYSCLIB.irx"
-resource %next Stdio "build/STDIO.irx"
+resource %next EeKernel "EeKernel.bin"
+resource %next IopKernel "IopKernel.bin"
+resource %next IopConf "../../src/reset/IopConf.txt"
+resource %next OpSystem "OpSystem.elf"
+resource %next Sysclib "SYSCLIB.irx"
+resource %next Stdio "STDIO.irx"

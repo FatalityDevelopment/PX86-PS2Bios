@@ -26,7 +26,7 @@ ROM file names have at most 9 characters, so `OpSystem.elf` is stored as `OPSYST
 | `src/reset` | reset vector, ROM directory and file list |
 | `src/ee` | EE kernel: threads, semaphores, interrupts, alarms, SIF, TLB, program loading |
 | `src/iop` | IOP kernel: sysmem, loadcore, intrman, dmacman, heaplib, vblank, secrman, excepman; NVM setup |
-| `src/modules` | IOP modules in ROM: `TIMEMANI` (hardware timers), `SYSCLIB` (memory, text, numbers, printf), `THREADMAN` (threads) and `STDIO` |
+| `src/modules` | IOP modules in ROM: `TIMEMANI` (hardware timers), `SYSCLIB` (memory, text, numbers, printf), `THREADMAN` (threads), `STDIO`, `SIFMAN` (transfers to the EE) and `SIFCMD` (commands and remote calls) |
 | `src/opsystem` | the program that runs after boot |
 
 ## Starting discs
@@ -34,7 +34,7 @@ ROM file names have at most 9 characters, so `OpSystem.elf` is stored as `OPSYST
 - The EE cannot reach the drive, so OpSystem asks the IOP kernel to find and read files (`DiscService` in `src/iop/Disc.cds`).
   Requests and answers travel over the SIF's DMA channels.
 - Games expect the IOP libraries for threads, files, SIF and CD/DVD to be running already. The ROM has `TIMEMANI`,
-  `SYSCLIB`, `THREADMAN` and `STDIO` so far, so it loads the rest from the first update image (`IOPRP*.IMG` or `DNAS*.IMG`) on the
+  `SYSCLIB`, `THREADMAN`, `STDIO`, `SIFMAN` and `SIFCMD` so far, so it loads the rest from the first update image (`IOPRP*.IMG` or `DNAS*.IMG`) on the
   disc, at run time. The ROM file holds no Sony modules.
 - `src/reset/IopConf.txt` gives the modules and their order. Each comes from the image, or else from ROM if it is there.
 - When a game restarts the IOP (`rom0:UDNL cdrom0:\...\IOPRP300.IMG;1`), the IOP kernel starts again with that image.
@@ -53,6 +53,15 @@ and the best one that is ready always runs. A call goes through `FromThread` or 
 and run its `Do.` function; a thread that has to give way does so with a system call, and the IOP kernel then asks
 `Switch` for the registers to go on with. The boot flow is the first thread. When all modules are started it drops
 below every other thread. Time comes from one 32 bit hardware timer, which `TIMEMANI` hands out.
+
+`SIFMAN` (library sifman) sends to the EE through DMA channel 9. Requests collect in one of two tables of 32 entries while
+the channel sends the other. `SIFCMD` (library sifcmd) receives the EE's packets through channel 10, hands each to the
+function for its command, and has the remote calls in both directions. Also:
+
+- When two callers use one server at once, both get their own answer.
+- Functions that wait for the end of a transfer always run in order.
+- Asking for an interrupt in the middle of a request does nothing; it would cut off the rest of the request.
+- A request without parts is refused.
 
 ## Console ID and settings
 

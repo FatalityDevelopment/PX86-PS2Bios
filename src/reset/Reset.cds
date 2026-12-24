@@ -195,6 +195,14 @@ RomDirectory:
     hexcode 0
     hexcode :Stdio.size
 
+    print "SIFMAN"
+    hexcode 0
+    hexcode :Sifman.size
+
+    print "SIFCMD"
+    hexcode 0
+    hexcode :Sifcmd.size
+
     hexcode 0
     hexcode 0
     hexcode 0
@@ -220,3 +228,5 @@ resource %next Timemani "TIMEMANI.irx"
 resource %next Sysclib "SYSCLIB.irx"
 resource %next Threadman "THREADMAN.irx"
 resource %next Stdio "STDIO.irx"
+resource %next Sifman "SIFMAN.irx"
+resource %next Sifcmd "SIFCMD.irx"

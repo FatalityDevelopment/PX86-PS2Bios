@@ -37,7 +37,8 @@ try {
     $modules = 'Ssbusc', 'Timemani', 'Sysclib', 'Threadman', 'Stdio', 'Sifman', 'Sifcmd', 'Ioman', 'Modload', 'Romdrv', 'Loadfile', 'Fileio', 'Eesync',
         'Sio2man', 'Padman', 'Mcman', 'Mcserv', 'Libsd', 'Clearspu', 'Dev9', 'Cdvdman', 'Cdvdfsv',
         'Atad', 'Hdd', 'Pfs', 'Filexio',
-        'Smap', 'Ps2ip', 'Ps2ips'
+        'Smap', 'Ps2ip', 'Ps2ips',
+        'Usbd', 'Usbmass', 'Massfs'
     Build @('-o', 'ee\EeKernel.bin', '-base', '0x80000000', '-map', 'ee\EeKernel.map') 'ee' $ee
     Build @('-iop', '-o', 'iop\IopKernel.bin', '-base', '0', '-map', 'iop\IopKernel.map') 'iop' @(Get-Content "$src\iop\files.txt")
     & $Compiler -q -elf 'opsystem\OpSystem.elf' $OpSystem

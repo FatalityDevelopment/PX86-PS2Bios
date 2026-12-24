@@ -28,7 +28,7 @@ ROM file names have at most 9 characters, so `OpSystem.elf` is stored as `OPSYST
 | `src/reset` | reset vector, ROM directory and file list |
 | `src/ee` | EE kernel: threads, semaphores, interrupts, alarms, SIF, TLB, program loading, unpacking |
 | `src/iop` | IOP kernel: sysmem, loadcore, intrman, dmacman, heaplib, vblank, secrman, excepman; NVM setup |
-| `src/modules` | IOP modules in ROM: `TIMEMANI` (hardware timers), `SYSCLIB` (memory, text, numbers, printf), `THREADMAN` (threads), `STDIO`, `SIFMAN` (transfers to the EE), `SIFCMD` (commands and remote calls), `IOMAN` (files and devices), `MODLOAD` (loads modules), `ROMDRV` (device rom0), `LOADFILE` and `FILEIO` (modules, programs, files and IOP memory for the EE), `SIO2MAN` (the port of controllers and cards), `PADMAN` (controllers for the EE), `MCMAN` (memory cards), `MCSERV` (memory cards for the EE), `LIBSD` (the sound processor), `CLEARSPU` (silences it), `CDVDMAN` (the CD/DVD drive, devices cdrom and cdrom0), `CDVDFSV` (the drive for the EE), `DEV9` (the expansion bay), `ATAD` (the hard disk's commands), `HDD` (partitions, device hdd0), `PFS` (files on a partition, device pfs0), `FILEXIO` (all file calls for the EE), `SMAP` (the network adaptor), `PS2IP` (TCP/IP), `PS2IPS` (sockets for the EE), `SSBUSC` (timing of the devices on the IOP's bus), `EESYNC` (tells the EE that the IOP has started) |
+| `src/modules` | IOP modules in ROM: `TIMEMANI` (hardware timers), `SYSCLIB` (memory, text, numbers, printf), `THREADMAN` (threads), `STDIO`, `SIFMAN` (transfers to the EE), `SIFCMD` (commands and remote calls), `IOMAN` (files and devices), `MODLOAD` (loads modules), `ROMDRV` (device rom0), `LOADFILE` and `FILEIO` (modules, programs, files and IOP memory for the EE), `SIO2MAN` (the port of controllers and cards), `PADMAN` (controllers for the EE), `MCMAN` (memory cards), `MCSERV` (memory cards for the EE), `LIBSD` (the sound processor), `CLEARSPU` (silences it), `CDVDMAN` (the CD/DVD drive, devices cdrom and cdrom0), `CDVDFSV` (the drive for the EE), `DEV9` (the expansion bay), `ATAD` (the hard disk's commands), `HDD` (partitions, device hdd0), `PFS` (files on a partition, device pfs0), `FILEXIO` (all file calls for the EE), `SMAP` (the network adaptor), `PS2IP` (TCP/IP), `PS2IPS` (sockets for the EE), `USBD` (USB devices and hubs), `USBMASS` (USB sticks), `MASSFS` (files on them, device mass), `SSBUSC` (timing of the devices on the IOP's bus), `EESYNC` (tells the EE that the IOP has started) |
 | `src/opsystem` | the program that runs after boot |
 
 ## Starting discs
@@ -186,6 +186,24 @@ its address from DHCP; with address, mask and gateway as arguments it uses those
 - The EE's requests are served one after the other, so one that waits holds up the rest.
 - There is no loopback and no multicast. The functions for network drivers of another stack do nothing.
 - Without an adaptor `PS2IP` stays, and connections fail at once.
+
+## USB
+
+Programs load `USBD`, `USBMASS` and `MASSFS` themselves, in this order. Without a USB controller all three leave.
+
+- `USBD` (library usbd 1.2) drives the controller, two ports and hubs, and offers devices to drivers that register: control, bulk, interrupt
+  and isochronous transfers. Buffers may start at any address.
+- `USBMASS` (library usbmass 1.1) is the driver for sticks, disks and card readers: SCSI commands over bulk-only transport, with recovery
+  from stalls and resets. It finds volumes in MBR and GPT tables, logical partitions, and sticks without a table.
+  Sectors may have 512 bytes to 4 KB.
+- `MASSFS` is the device `mass0:` to `mass7:` for FAT12, FAT16, FAT32 with long names, and exFAT, to read and write. Names are UTF-8. Up to 16
+  files and folders can be open. It never formats.
+
+A stick may be pulled out at any time. New clusters are marked before anything leads to them, contents are written before the size, and an
+entry goes before its clusters are free. What a cut leaves is lost clusters, and the second copy of the table one write behind. A file
+that is renamed at that moment can be lost, if its old and new entry are not in the same sector. One and a half seconds after the last
+call everything is on the stick and it is marked as clean. Everything on a stick is checked before it is used: a volume that is damaged
+is read only, and one whose first sector makes no sense is refused.
 
 ## Original work
 

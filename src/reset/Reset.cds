@@ -295,6 +295,18 @@ RomDirectory:
     hexcode 0
     hexcode :Ps2ips.size
 
+    print "USBD"
+    hexcode 0
+    hexcode :Usbd.size
+
+    print "USBMASS"
+    hexcode 0
+    hexcode :Usbmass.size
+
+    print "MASSFS"
+    hexcode 0
+    hexcode :Massfs.size
+
     hexcode 0
     hexcode 0
     hexcode 0
@@ -345,3 +357,6 @@ resource %next Filexio "modules/FILEXIO.irx"
 resource %next Smap "modules/SMAP.irx"
 resource %next Ps2ip "modules/PS2IP.irx"
 resource %next Ps2ips "modules/PS2IPS.irx"
+resource %next Usbd "modules/USBD.irx"
+resource %next Usbmass "modules/USBMASS.irx"
+resource %next Massfs "modules/MASSFS.irx"

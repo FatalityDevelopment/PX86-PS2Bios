@@ -1,4 +1,4 @@
-# PX86_PS2Bios
+# PX86-PS2Bios
 
 An original PS2 boot ROM (ROM0) for PX86, written in CodeDesigner 3 source (`.cds`).
 

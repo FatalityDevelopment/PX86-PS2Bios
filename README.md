@@ -9,7 +9,7 @@ An original PS2 boot ROM (ROM0) for PX86, written in CodeDesigner 3 source (`.cd
 The ROM is `px86_ps2bios.bin` (4 MB). `build` stays out of the repository; `release` holds the official ROM and is in it.
 Debug and release run the same code.
 
-It needs `CD3_Compile.exe` from the CodeDesigner3.2a repository next to this one, or pass `-Compiler path`.
+It needs the CodeDesigner 3.2a compiler, `CD3_Compile.exe`: give its location with `-Compiler path`.
 
 ## Boot sequence
 

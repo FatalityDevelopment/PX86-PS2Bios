@@ -166,7 +166,7 @@ fnc OpenService(EE a0, EE a1, EE a2) \s0,s1,s2          // number, service to fi
         return 1
     }
 
-    call Bind(:Service.Loadfile, :Rpc.Loadfile)
+    call BindSoon(:Service.Loadfile, :Rpc.Loadfile)
     if (v0 == zero)
     {
         return 0
@@ -184,11 +184,42 @@ fnc OpenService(EE a0, EE a1, EE a2) \s0,s1,s2          // number, service to fi
         addiu s2, s2, 4
     }
 
-    call Bind(s0, s1)                       // a module may start its service only later
+    call BindSoon(s0, s1)
     if (v0 != zero)
     {
         addiu v0, zero, 1
     }
+}
+
+
+//------------------------------------------------------------------------------
+// Bind for a service that is about to start: the modules on the IOP can only offer theirs
+// after this program has connected. Tries for about a tenth of a second. Returns 0 if there
+// is none.
+//------------------------------------------------------------------------------
+fnc BindSoon(EE a0, EE a1) \s0,s1,s2                    // number of the service, service to fill in
+{
+    s0 = a0
+    s1 = a1
+    addiu s2, zero, 100
+
+    BindSoon.try:
+        call Bind(s0, s1)
+        bne v0, zero, :BindSoon.end
+        lui t0, 1
+
+    BindSoon.wait:
+        bne t0, zero, :BindSoon.wait
+        addiu t0, t0, -1
+
+        addiu s2, s2, -1
+        bne s2, zero, :BindSoon.try
+        nop
+
+        daddu v0, zero, zero
+
+    BindSoon.end:
+        nop
 }
 
 

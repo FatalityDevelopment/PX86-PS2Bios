@@ -7,7 +7,7 @@
  ******************************************************************************/
 
 define Chip.Service         $50584253       // as Service.SoundChip in Layout.cds
-define Chip.Voices          17
+define Chip.Voices          19
 define Chip.Memory          $2800           // the samples, in units of 2 bytes
 
 define Chip                 $bf900000

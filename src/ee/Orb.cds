@@ -1149,10 +1149,11 @@ fnc DrawOrb(EE a0)                                      // float: how visible
     addiu t0, t0, 1
     setreg t1, :Orb.Stride                  // the reflection needs less
     sw t0, $0(t1)
-    call SetFade(a0)
+    call SetRingFade()
     call SetBlend(:Blend.Mix)
     call DrawRings(0)
 
+    call ResetFade()
     call SetBlend(:Blend.Mix)
     call DrawBody()
     call SetBlend(:Blend.Add)
@@ -1172,6 +1173,7 @@ fnc DrawOrb(EE a0)                                      // float: how visible
     call ResetFade()
     call DrawSkin()
 
+    call SetRingFade()
     call SetBlend(:Blend.Mix)
     call DrawRings(1)
     call SetFade(:Float.1)
@@ -1206,6 +1208,21 @@ fnc DrawCore(void) \f20
     setfpr f14, $42300000                   // 44
     add.s f14, f14, f20
     call DrawIcon(:Glow.Icon, f12, f13, f14)
+}
+
+
+//------------------------------------------------------------------------------
+// As visible as the orb, but not less than Rings.Least
+//------------------------------------------------------------------------------
+fnc SetRingFade(void)
+{
+    setreg t0, :Orb.Fade
+    lwc1 f0, $0(t0)
+    setreg t0, :Rings.Least
+    lwc1 f1, $0(t0)
+    max.s f0, f0, f1
+    mfc1 a0, f0
+    call SetFade(a0)
 }
 
 

@@ -19,6 +19,21 @@ fnc UpdateMenu(EE a0) \s0,s1                            // held buttons
     xor t0, t0, a0
     and s1, t0, a0                          // pressed since the last frame
 
+    lw t1, :Var.Act(s0)
+    if (t1 != :Act.Menu)
+    {
+        lw t2, :Var.ActFrame(s0)
+        if (t1 != :Act.Back)                // Power.cds has the screen
+        {
+            return
+        }
+
+        if (t2 < :Back.Items)
+        {
+            return
+        }
+    }
+
     lw t0, :Var.Intro(s0)
     if (t0 != zero)
     {
@@ -419,16 +434,26 @@ fnc DrawFrame(void) \s0
     call SelectBuffer(a0)
 
     call UpdateOrb()
+    lw t0, :Var.Act(s0)
+    if (t0 != :Act.Menu)
+    {
+        call DrawPowerScene()
+        goto :DrawFrame.end
+    }
+
     call DrawPicture(:Assets.Screen, :Screen.Background)
     call DrawFloorLights()
-    call SetFloor(1)
-    call DrawOrb($3e2e147b)                 // 0.17
-    call SetFloor(0)
+    call DrawReflection()
     call DrawPicture(:Assets.Screen, :Screen.Logo)
 
     call DrawMenu()
     call DrawThings()
-    call DrawOrb(:Float.1)
+    lw t0, :Var.Dark(s0)
+    if (t0 == zero)                         // else DrawCollapse does it
+    {
+        call DrawOrb(:Float.1)
+    }
+
     call DrawMenuStrikes()
     call DrawThingStrikes()
     call DrawOrbLight()
@@ -453,21 +478,15 @@ fnc DrawFrame(void) \s0
     lw t0, :Var.Dark(s0)
     if (t0 != zero)
     {
-        sll t0, t0, 26                      // alpha: 4 a frame
-        setreg t1, $80000000
-        sltu t2, t1, t0
-        if (t2 != zero)
-        {
-            t0 = t1
-        }
-
-        daddu a0, t0, zero
-        call SetColor(a0)
-        call DrawRect(0, 0, 640, 448)
+        sll a0, t0, 2                       // alpha: 4 a frame
+        call Darken(a0)
+        lw a0, :Var.Dark(s0)
+        call DrawCollapse(a0)
     }
 
-    call FlushDraw()
-    call SendGif(:Packet.Finish, 2)
+    DrawFrame.end:
+        call FlushDraw()
+        call SendGif(:Packet.Finish, 2)
 }
 
 

@@ -79,7 +79,7 @@ fnc DrawStrike(EE a0, COP1 f12, COP1 f13, COP1 f14, COP1 f15) \s0,s1,s2,f20,f21,
     call DrawBands(s1, 17, :Bands.Strike, 2)
 
 
-    call SetColor($60ffb060)                // light where it strikes
+    call SetColor($60ff7050)                // light where it strikes
     add.s f12, f20, f22
     add.s f13, f21, f23
     setfpr f14, $428c0000                   // 70

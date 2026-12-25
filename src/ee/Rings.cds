@@ -137,6 +137,16 @@ fnc UpdateRings(void) \s0,s1,s2,s3,s4,f20
     setreg s4, :Rings.Edges
 
     UpdateRings.ring:
+        setreg t0, :Rings.Drop
+        setreg t1, :Rings.Table
+        if (s0 != t1)
+        {
+            addiu t0, t0, 4
+        }
+
+        lw t0, $0(t0)
+        setreg t1, :Rings.DropNow
+        sw t0, $0(t1)
         call TurnRing(s0)
         setreg t0, :Rings.Axes              // which half is in front?
         lwc1 f0, $14(t0)                    // depth of the axis Y
@@ -311,6 +321,9 @@ fnc MakeCorner(EE a0, EE a1, EE a2)                     // ring, corner to write
     setfpr f4, :Wheel.RimX
     add.s f2, f2, f4
     setfpr f4, :Wheel.Middle
+    add.s f3, f3, f4
+    setreg t0, :Rings.DropNow
+    lwc1 f4, $0(t0)
     add.s f3, f3, f4
     swc1 f2, :Corner.X(a1)
     swc1 f3, :Corner.Y(a1)

@@ -8,7 +8,10 @@
  ******************************************************************************/
 
 define Drive.GetType        3               // functions of Service.Drive and Service.Reader
+define Drive.Tray           5
 define Reader.Read          1
+
+define Tray.Ask             2               // argument of Drive.Tray: only ask, do not move it
 
 define Volume.Sector        16              // where the description of an ISO 9660 disc is
 define Volume.RootBlock     $9e             // first sector and size of the root directory
@@ -82,11 +85,8 @@ fnc UpdateDisc(void) \s0
     if (t1 != zero)
     {
         sw zero, :Disc.Restart(s0)
-        setreg t1, :Disc.Path               // it may be another disc of the same type
-        sb zero, $0(t1)
-        sw zero, :Disc.IdState(s0)          // Id.Reading
-        sw zero, :Disc.Tries(s0)
-        addiu t0, zero, 1                   // ask for the type
+        call ForgetDisc()
+        addiu t0, zero, 1                   // ask for the tray and the type
         sw zero, :Disc.Pause(s0)
     }
 
@@ -108,7 +108,7 @@ fnc UpdateDisc(void) \s0
         return
 
 
-    //---------------------------------------------------------------- 1, 2: type
+    //---------------------------------------------------------------- 1 to 3: tray and type
     UpdateDisc.ask:
         lw t0, :Disc.Pause(s0)
         if (t0 != zero)
@@ -120,8 +120,23 @@ fnc UpdateDisc(void) \s0
 
         addiu t0, zero, :Disc.AskEvery
         sw t0, :Disc.Pause(s0)
-        call StartCall(:Rpc.Drive, :Drive.GetType, 0, 4)
+        setreg t0, :Rpc.Args
+        addiu t1, zero, :Tray.Ask
+        sw t1, $0(t0)
+        call StartCall(:Rpc.Drive, :Drive.Tray, 4, 8)
         call NextStep(2)
+        return
+
+    UpdateDisc.tray:
+        setreg t0, :Rpc.Reply
+        lw t0, $4(t0)
+        if (t0 != zero)                     // it was open: maybe another disc of the same type
+        {
+            call ForgetDisc()
+        }
+
+        call StartCall(:Rpc.Drive, :Drive.GetType, 0, 4)
+        call NextStep(3)
         return
 
     UpdateDisc.type:
@@ -131,12 +146,10 @@ fnc UpdateDisc(void) \s0
         sw t0, :Disc.Type(s0)
         if (t0 != t1)                       // another disc
         {
-            setreg t1, :Disc.Path
-            sb zero, $0(t1)
-            sw zero, :Disc.IdState(s0)      // Id.Reading
-            sw zero, :Disc.Tries(s0)
+            call ForgetDisc()
         }
 
+        lw t0, :Disc.Type(s0)
         addiu t0, t0, -16                   // Type.Ps1Cd
         sltiu t0, t0, 5
         lw t1, :Disc.IdState(s0)
@@ -145,7 +158,7 @@ fnc UpdateDisc(void) \s0
             if (t1 == :Id.Reading)
             {
                 call ReadSector(:Volume.Sector)
-                call NextStep(3)
+                call NextStep(4)
                 return
             }
         }
@@ -154,7 +167,7 @@ fnc UpdateDisc(void) \s0
         return
 
 
-    //---------------------------------------------------------------- 3 to 5: game ID
+    //---------------------------------------------------------------- 4 to 6: game ID
     UpdateDisc.volume:
         call CheckVolume()
         if (v0 == zero)
@@ -173,7 +186,7 @@ fnc UpdateDisc(void) \s0
         call LoadWord(a0)
         sw v0, :Disc.Block(s0)
         call ReadSector(v0)
-        call NextStep(4)
+        call NextStep(5)
         return
 
     UpdateDisc.directory:
@@ -187,7 +200,7 @@ fnc UpdateDisc(void) \s0
         if (v0 != zero)
         {
             call ReadSector(v0)
-            call NextStep(5)
+            call NextStep(6)
             return
         }
 
@@ -244,10 +257,24 @@ fnc UpdateDisc(void) \s0
 UpdateDisc.steps:
     hexcode :UpdateDisc.connect
     hexcode :UpdateDisc.ask
+    hexcode :UpdateDisc.tray
     hexcode :UpdateDisc.type
     hexcode :UpdateDisc.volume
     hexcode :UpdateDisc.directory
     hexcode :UpdateDisc.settings
+
+
+//------------------------------------------------------------------------------
+// What was read from the disc is void; UpdateDisc reads it again
+//------------------------------------------------------------------------------
+fnc ForgetDisc(void)
+{
+    setreg t0, :Disc
+    setreg t1, :Disc.Path
+    sb zero, $0(t1)
+    sw zero, :Disc.IdState(t0)              // Id.Reading
+    sw zero, :Disc.Tries(t0)
+}
 
 
 //------------------------------------------------------------------------------
@@ -268,8 +295,8 @@ fnc DriveReady(void)
 {
     setreg t0, :Disc
     lw t0, :Disc.Step(t0)
-    addiu t0, t0, -1                        // 1 to 5
-    sltiu v0, t0, 5
+    addiu t0, t0, -1                        // 1 to 6
+    sltiu v0, t0, 6
 }
 
 
@@ -401,10 +428,20 @@ fnc FindSettings(void) \s0
             beq t4, t5, :FindSettings.compare
             addiu t2, t2, 1
 
+    FindSettings.other:
         beq zero, zero, :FindSettings.entry
         addu s0, s0, t1
 
     FindSettings.found:
+        lbu t5, $0(t2)                      // the version, ;1, or no version at all
+        addiu t4, zero, 59                  // ;
+        beq t5, zero, :FindSettings.take
+        nop
+
+        bne t5, t4, :FindSettings.other
+        nop
+
+    FindSettings.take:
         addiu a0, s0, :Entry.Size
         call LoadWord(a0)
         setreg t1, :Disc
@@ -417,7 +454,7 @@ fnc FindSettings(void) \s0
         return 0
 }
 
-string Text.Settings.File "SYSTEM.CNF;"
+string Text.Settings.File "SYSTEM.CNF"
 
 
 //------------------------------------------------------------------------------
@@ -609,7 +646,7 @@ fnc FindId(void)
 // Start Game
 //==============================================================================
 
-define Start.Frames         40              // from the last item in the orb to the dark screen
+define Start.Frames         72              // from the last item in the orb to the dark screen
 
 //------------------------------------------------------------------------------
 // Returns 1 if there is a PlayStation 2 game to start, or a boot ROM that starts it
@@ -640,89 +677,7 @@ fnc GameReady(void)
 
 
 //------------------------------------------------------------------------------
-// The kernel starts the browser with "PowerOn" behind its path when the console was
-// switched on, and without it when a game has ended.
-//------------------------------------------------------------------------------
-fnc LookAtArgs(void)
-{
-    setreg t0, :Args
-    lw t1, $0(t0)
-    if (t1 == 2)
-    {
-        lw a0, $8(t0)
-        call SameText(a0, :Text.PowerOn)
-        setreg t0, :Vars
-        sw v0, :Var.PowerOn(t0)
-    }
-}
-
-string Text.PowerOn "PowerOn"
-
-
-//------------------------------------------------------------------------------
-// Runs once a frame. After power on the game in the drive starts as soon as the disc is
-// recognized. Another disc, no disc or a pressed button leaves the menu to the user.
-//------------------------------------------------------------------------------
-fnc UpdatePowerOn(void)
-{
-    setreg t9, :Vars
-    lw t0, :Var.PowerOn(t9)
-    if (t0 == zero)
-    {
-        return
-    }
-
-    lw t0, :Var.Held(t9)
-    if (t0 != zero)
-    {
-        sw zero, :Var.PowerOn(t9)
-        return
-    }
-
-    lw t0, :Var.Intro(t9)
-    if (t0 != zero)
-    {
-        return
-    }
-
-    call DriveReady()
-    if (v0 == zero)
-    {
-        return
-    }
-
-    setreg t0, :Disc
-    lw t1, :Disc.Type(t0)
-    addiu t2, t1, -1                        // Type.Checking to Type.CheckingLast
-    sltiu t2, t2, 4
-    if (t2 != zero)
-    {
-        return
-    }
-
-    addiu t2, t1, -18                       // Type.Ps2Cd to Type.Ps2Dvd
-    sltiu t2, t2, 3
-    lw t1, :Disc.IdState(t0)
-    if (t2 != zero)
-    {
-        if (t1 == :Id.Reading)
-        {
-            return
-        }
-    }
-
-    setreg t9, :Vars
-    sw zero, :Var.PowerOn(t9)
-    call GameReady()
-    if (v0 != zero)
-    {
-        call OpenStage(:Stage.Start)
-    }
-}
-
-
-//------------------------------------------------------------------------------
-// Runs once a frame. When the orb has the menu, the screen gets dark and the game starts. It
+// Runs once a frame. When the orb has the menu, it collapses and the game starts. The program
 // does not come back here unless it cannot be loaded; the kernel decides what happens then.
 //------------------------------------------------------------------------------
 fnc UpdateStart(void)
@@ -741,6 +696,13 @@ fnc UpdateStart(void)
     }
 
     lw t0, :Var.Dark(t9)
+    if (t0 == zero)
+    {
+        call PlaySound(:Sound.Collapse)
+        setreg t9, :Vars
+        t0 = 0
+    }
+
     if (t0 < :Start.Frames)
     {
         addiu t0, t0, 1
@@ -770,7 +732,6 @@ fnc UpdateStart(void)
         return
     }
 
-    call ReleaseVideo()
     setreg a0, :Disc.Path
     a1 = 0
     a2 = 0

@@ -29,7 +29,6 @@ define Stack.Size           $00010000
 //------------------------------------------------------------------------------
 // System calls
 //------------------------------------------------------------------------------
-define Sys.SetVideoMode     $02
 define Sys.LoadProgram      $06
 define Sys.DisableDmac      $17
 define Sys.SetupThread      $3c
@@ -91,8 +90,12 @@ define Var.Held             $24             // buttons held in the last frame
 define Var.Step             $28             // 0 = all stands still, 1 to 7 = a movement
 define Var.MoveRow          $2c             // rows that the highlight moves
 define Var.Panel            $30             // 0 = closed, else picture number + 1
-define Var.PowerOn          $34             // 1 = the console was switched on: the disc in the drive starts
+define Var.PowerOn          $34             // 1 = the console was switched on: the game in the drive starts
 define Var.Buffer           $38             // screen buffer to draw in, 0 or 1
+define Var.Act              $3c             // what the orb does, one of the Act numbers
+define Var.ActFrame         $40             // frames since that began
+define Var.Light            $44             // float: how bright the orb is while it lights up
+define Var.Magnet           $48             // frames since the orb pulls its rings up
 define Var.PadState         $50             // 0 = not tried, 1 = PADMAN works, below 0 = failed
 define Var.Row              $5c             // row of the highlight, 0 to 4
 define Var.First            $60             // the place in Menu.Order that is in row 0
@@ -102,7 +105,7 @@ define Var.View             $6c             // 0 = the menu, up to View.Wheel = 
 define Var.Stage            $70             // the open screen, one of the Stage numbers
 define Var.Wait             $74             // frames until the next thing starts, see Things.cds
 define Var.Medium           $78             // the selected medium of Files & Storage
-define Var.Dark             $7c             // frames that the screen gets darker, before a game starts
+define Var.Dark             $7c             // frames since the orb began to collapse, before a game starts
 define Vars.Size            $200            // with Draw.Points, Disc and Card
 
 
@@ -123,6 +126,9 @@ define Pen.Fade             $14             // float: how visible, 0 to 1
 define Pen.Pull             $18             // float: how far into the orb, 0 to 1
 define Pen.Floor            $1c             // 1 = everything is mirrored in the floor
 define Pen.Master           $20             // float: fades everything, 0 to 1
+define Pen.Zoom             $24             // float: size that the camera sees, 0 = no camera
+define Pen.ShiftX           $28             // floats: where it sees the corner of the screen
+define Pen.ShiftY           $2c
 
 define Wheel.Rim            $20f22000       // points that InitWheel makes
 define Wheel.Outer          $20f22200
@@ -146,6 +152,9 @@ define Orb.Half             $00f27588       // of the texture: which was made la
 define Rings.Axes           $00f275c0
 define Orb.Bolts            $00f30000
 define Rings.Front          $00f275f0       // which half of each ring is in front, 0 or 1
+define Rings.Drop           $00f275f8       // floats: how far each ring lies below the ball
+define Rings.DropNow        $00f27600       // that of the ring in work
+define Rings.Least          $00f27604       // float: how visible the rings are at least
 define Rings.Corners        $00f31000       // 65 rows of 11 for each ring
 define Orb.Outline          $00f37000       // 65 points
 define Orb.Outline.end      $00f37410
@@ -249,6 +258,16 @@ define Button.Triangle      $1000
 define Button.Circle        $2000
 define Button.Cross         $4000
 define Button.Square        $8000
+
+
+//------------------------------------------------------------------------------
+// What the orb does from the start to the menu or a game, see Power.cds
+//------------------------------------------------------------------------------
+define Act.Dark             0               // the services of the IOP are not ready yet
+define Act.Ignite           1               // the orb lights up, and stays lit until the disc is known
+define Act.Back             2               // the camera moves back, the menu appears
+define Act.Menu             3
+define Act.Collapse         4               // the orb collapses, then the game starts
 
 
 //------------------------------------------------------------------------------

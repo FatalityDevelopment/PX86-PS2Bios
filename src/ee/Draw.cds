@@ -5,7 +5,7 @@
  it; a full packet and DrawPicture do that too, so things appear in the order of the calls.
 
  SetColor, SetBlend, SetTextSize, SetMirror, SetFade, SetMaster, SetPull and SetFloor stay in
- force until they are called again.
+ force until they are called again. So does SetCamera, until ResetCamera.
  Positions are pixels on the 640 x 448 screen. Functions with COP1 arguments take parts of
  a pixel. f20 and up survive every call; f0 to f19 do not.
  ******************************************************************************/
@@ -17,6 +17,7 @@ define Reg.Xyz2             $05
 define Reg.Tex0             $06
 define Reg.Clamp            $08
 define Reg.Tex1             $14
+define Reg.Offset           $18
 define Reg.Flush            $3f             // forget the texture that was read
 define Reg.Scissor          $40
 define Reg.Alpha            $42
@@ -58,6 +59,8 @@ fnc InitDraw(void)
     call SetMaster(:Float.1)
     call SetPull(0)
     call SetFloor(0)
+    setreg t0, :Pen
+    sw zero, :Pen.Zoom(t0)
 }
 
 
@@ -138,6 +141,38 @@ fnc SetFloor(EE a0)                                     // 1 = on, 0 = off
 {
     setreg t0, :Pen
     sw a0, :Pen.Floor(t0)
+}
+
+
+//------------------------------------------------------------------------------
+// Shows everything but DrawRect and DrawPicture larger, with the middle of the orb at another
+// place. The GS counts from 1024 meanwhile, so that points may be left of and above the screen.
+//------------------------------------------------------------------------------
+fnc SetCamera(COP1 f12, COP1 f13, COP1 f14)             // size, x and y of the middle of the orb
+{
+    setreg t0, :Pen
+    swc1 f12, :Pen.Zoom(t0)
+    setfpr f2, $44800000                    // 1024
+    add.s f13, f13, f2
+    add.s f14, f14, f2
+    setfpr f0, :Wheel.RimX
+    mul.s f0, f0, f12
+    sub.s f0, f13, f0
+    swc1 f0, :Pen.ShiftX(t0)
+    setfpr f1, :Wheel.Middle
+    mul.s f1, f1, f12
+    sub.s f1, f14, f1
+    swc1 f1, :Pen.ShiftY(t0)
+    call Put($4000, $4000, :Reg.Offset)
+}
+
+
+//------------------------------------------------------------------------------
+fnc ResetCamera(void)
+{
+    setreg t0, :Pen
+    sw zero, :Pen.Zoom(t0)
+    call Put(0, 0, :Reg.Offset)
 }
 
 
@@ -382,6 +417,21 @@ fnc PutImage(COP1 f12, COP1 f13, COP1 f14, COP1 f15, COP1 f16, COP1 f17, COP1 f1
         sub.s f12, f0, f4
         mul.s f4, f15, f3
         sub.s f13, f1, f4
+    }
+
+    setreg t0, :Pen
+    lw t1, :Pen.Zoom(t0)
+    if (t1 != zero)
+    {
+        lwc1 f2, :Pen.Zoom(t0)
+        lwc1 f3, :Pen.ShiftX(t0)
+        lwc1 f4, :Pen.ShiftY(t0)
+        mul.s f12, f12, f2
+        mul.s f13, f13, f2
+        mul.s f14, f14, f2
+        mul.s f15, f15, f2
+        add.s f12, f12, f3
+        add.s f13, f13, f4
     }
 
     call PutPoint(:Reg.Uv, f16, f17)
@@ -694,6 +744,18 @@ fnc PutPlaceAs(EE a0, COP1 f0, COP1 f1)                 // register of the point
         add.s f1, f1, f4
     }
 
+    lw t1, :Pen.Zoom(t0)
+    if (t1 != zero)
+    {
+        lwc1 f4, :Pen.Zoom(t0)
+        lwc1 f5, :Pen.ShiftX(t0)
+        lwc1 f6, :Pen.ShiftY(t0)
+        mul.s f0, f0, f4
+        mul.s f1, f1, f4
+        add.s f0, f0, f5
+        add.s f1, f1, f6
+    }
+
     mtc1 zero, f4                           // as PutPoint and Put do it
     setfpr f5, :Float.16
     setfpr f6, :Float.Half
@@ -823,6 +885,14 @@ fnc FlushDraw(void)
 //------------------------------------------------------------------------------
 // TEX0: place, size and format as in Textures in Gs.cds
 //------------------------------------------------------------------------------
+Texture.Environment:                        // 768 x 512
+    hexcode $68232300
+    hexcode 2
+
+Texture.Logo:
+    hexcode $e4023700
+    hexcode 5
+
 Texture.Font:
     hexcode $e4022f00
     hexcode 5

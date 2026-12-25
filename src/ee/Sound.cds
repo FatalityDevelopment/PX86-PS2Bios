@@ -18,6 +18,8 @@ define Sound.Done           $08
 define Sound.Error          $10
 define Sound.Start          $20
 define Sound.Boot           $00010000       // while the items of the menu come up
+define Sound.Ignite         $00020000       // the orb lights up, see Power.cds
+define Sound.Collapse       $00040000
 
 define Item.In              0               // for PlayItem
 define Item.Out             1
@@ -267,7 +269,6 @@ fnc NextSoundStep(void) \s0
         lw t0, :Sound.Copy(s0)
         sw t0, :Sound.Args(s0)
         call SendSound(:Cmd.Call, :Sound.Memory, :Memory.Free)
-        call PlaySound(:Sound.Boot)
         return
 
     NextSoundStep.again:                    // not ready: the step before this one asks again

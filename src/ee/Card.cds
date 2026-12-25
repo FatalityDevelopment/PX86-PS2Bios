@@ -14,6 +14,7 @@ define Card.Close           $72
 define Card.Read            $73
 define Card.Write           $74
 define Card.GetList         $76
+define Card.Format          $77
 define Card.GetInfo         $78
 define Card.Remove          $79
 define Card.SetInfo         $7c
@@ -156,6 +157,16 @@ fnc UpdateCards(void) \s0,s1
                 addiu t4, zero, :Slot.Unformatted
             }
 
+            lw t5, :Slot.State(s1)          // that is said only once
+            if (t5 == :Slot.Unformatted)
+            {
+                if (t0 == zero)
+                {
+                    addiu t4, zero, :Slot.Unformatted
+                    goto :UpdateCards.state
+                }
+            }
+
             if (t0 >= -1)
             {
                 sw t3, :Slot.Free(s1)
@@ -182,14 +193,21 @@ fnc UpdateCards(void) \s0,s1
             }
         }
 
-        sw t4, :Slot.State(s1)
-        sw zero, :Slot.Count(s1)
+        UpdateCards.state:
+            sw t4, :Slot.State(s1)
+            sw zero, :Slot.Count(s1)
+
         goto :UpdateCards.endRound
 
     UpdateCards.list:
         setreg t0, :Rpc.Reply
         lw a0, $0(t0)
         addiu t1, zero, :Slot.Failed
+        if (a0 == -2)
+        {
+            addiu t1, zero, :Slot.Unformatted
+        }
+
         if (a0 >= 0)
         {
             call KeepFolders(a0)

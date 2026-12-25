@@ -227,10 +227,30 @@ define Work.Nodes           $00f80000       // 2048 rows, see FileWork.cds
 define Work.List            $20fb0000
 define Work.Buffer          $20fe0000       // 64 KB
 define Net.Check            $20fe8000       // its second half: what was written, read again
+define Store                $20ff0000       // state of Drive.cds, 512 bytes with the next two
+define Store.Mounts         $20ff0080       // names of the mounted partitions, 64 bytes each
+define Store.Entry          $20ff0200       // 320 bytes that FILEXIO writes: state, then name
+define Store.Entry.Bus      $00ff0200
+define Store.Short          $20ff0380       // 32 bytes: a name as the lists have it
+define Store.Ends           $20ff0400       // 144 bytes that FILEXIO writes after reading
+define Store.Ends.Bus       $00ff0400
+define Store.Path           $20ff0500       // 512 bytes: a path for FILEXIO
+define Store.Info           $20ff0700       // 4 lines of 64 bytes for the information box
+define Store.Long           $20ff0800       // 256 bytes: a whole name
+define Store.Args           $20ff1000       // 4160 bytes: arguments for FILEXIO
+define Store.Args.Bus       $00ff1000
+define Store.Last           $00             // offsets from Store: the unit that was used last
+define Store.First          $04             // where the first name in Store.Path is
+define Store.ReadOnly       $0c             // 1 = partitions are only mounted to read
+define Store.Rest           $10             // for a new partition, all in 128 MB: what is free
+define Store.Max            $14             // the largest piece that HDD makes
+define Store.Size           $18             // the selected size: 1, 2, 4 ..., the last is all of it
+define Store.Zone           $08             // KB that the smallest file takes
 define Icon.Files           $21000000       // eight of 256 KB
 define Icon.Textures        $21200000       // eight of 32 KB
 
 define Color.White          $80808080       // $aabbggrr, $80 = full
+define Color.Red            $804848f8
 define Color.Clear          $00ffffff       // for PutColor: the set color without its alpha
 
 
@@ -338,6 +358,7 @@ define Rpc.Commands         $04             // where the IOP takes commands
 define Rpc.Service          $08             // the service of the last request
 define Rpc.Serial           $0c
 define Rpc.Busy             $10             // 1 = the answer to the last request is missing
+define Rpc.From             $14             // where the arguments of the next call are, 0 = in Rpc.Args
 define Rpc.Size             $540
 
 define Rpc.Padman           $20f01018       // services
@@ -459,6 +480,15 @@ define Work.Job             $08             // one of the Job numbers
 define Work.Icons           $0c             // counts how often the icons were dropped
 define Work.Host            $10             // 0 = not looked for yet, 1 = there is a host folder, 2 = none
 define Rpc.Host             $00f3c418       // a service: FILEIO
+define Rpc.Drives           $00f3c420       // a service: FILEXIO
+define Work.Drives          $28             // 1 = the modules for USB and the hard disk were loaded
+define Work.Usb             $2c             // 1 = there is a stick that can be read
+define Work.Hdd             $30             // one of the Hdd numbers
+define Work.UsbWait         $34             // frames until the USB ports are looked at again
+define Work.Pictures        $3c             // counts the pictures: see WaitPicture
+define Work.HddFree         $40             // KB on the whole disk, -1 = not known
+define Work.UsbFree         $44             // KB, -1 = not known
+define Work.UsbChanges      $38             // how often a stick came or went
 
 define Files.Place          $00             // offsets from Files: a slot, or one of the Place numbers
 define Files.State          $04
@@ -488,7 +518,13 @@ define Work.OldName         $60             // text: what the first node is call
 define Work.Root            $64             // text: what NodePath calls the first node, or 0
 
 define Place.Disc           2
-define Place.Host           3
+define Place.Host           3               // from here on what has paths of ioman
+define Place.Usb            4
+define Place.Hdd            5
+
+define Hdd.None             0               // Work.Hdd: no hard disk
+define Hdd.Ready            1               // it has partitions
+define Hdd.Empty            2               // it is not formatted
 
 define Files.Reading        0               // states
 define Files.Ready          1
@@ -499,6 +535,10 @@ define Box.Actions          1
 define Box.Delete           2               // really?
 define Box.Busy             3
 define Box.Message          4
+define Box.Format           6               // shall the hard disk be formatted?
+define Box.Options          7               // of a medium, see Options.cds
+define Box.Info             8
+define Box.Size             9               // of a new partition
 define Box.Save             5               // the actions of a save, in Memory Card
 
 define Clip.Copy            1
@@ -520,6 +560,11 @@ define Job.NetLoad          7
 define Job.NetStore         8
 define Job.NetDelete        9
 define Job.Rename           10
+define Job.Format           11
+define Job.Info             12
+define Job.Remove           13
+define Job.Sizes            14
+define Job.NewPart          15
 
 define Icon.Save            $00             // offsets from an icon: number of its save, -1 = none
 define Icon.State           $04
@@ -649,6 +694,7 @@ define Pkt.NewServer        $24
 define Pkt.NewBuffer        $28
 
 define Service.Files        $80000001       // FILEIO
+define Service.Drives       $0b0b0b00       // FILEXIO
 define Service.Memory       $80000003       // memory of the IOP
 define Service.Loadfile     $80000006
 define Service.SoundChip    $50584253       // src/iop/SoundChip.cds

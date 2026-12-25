@@ -27,7 +27,7 @@ if ($LASTEXITCODE) { throw 'Starter did not compile' }
 
 Push-Location (Join-Path $PSScriptRoot 'assets\bin')   # the resource paths in Assets.cds start here
 try {
-    Build 'OpSystem' 'ee' @('Layout', 'Browser', 'Menu', 'Wheel', 'Orb', 'Rings', 'Lightning', 'Model', 'Things', 'Power', 'CardView', 'Saves', 'Icon', 'Files', 'FileWork', 'HostFile', 'Work', 'Setup', 'SetupView', 'Net', 'NetView', 'Keyboard', 'Panel', 'Draw', 'Input', 'Padman', 'Disc', 'Card', 'Sound', 'Rpc', 'Gs', 'Assets')
+    Build 'OpSystem' 'ee' @('Layout', 'Browser', 'Menu', 'Wheel', 'Orb', 'Rings', 'Lightning', 'Model', 'Things', 'Power', 'CardView', 'Saves', 'Icon', 'Files', 'FileWork', 'HostFile', 'Drive', 'Options', 'Partition', 'Work', 'Setup', 'SetupView', 'Net', 'NetView', 'Keyboard', 'Panel', 'Draw', 'Input', 'Padman', 'Disc', 'Card', 'Sound', 'Rpc', 'Gs', 'Assets')
 }
 finally { Pop-Location }
 Get-ChildItem $out -Filter *.elf | ForEach-Object { '{0,-40} {1,8} bytes' -f $_.FullName.Substring($PSScriptRoot.Length + 1), $_.Length }

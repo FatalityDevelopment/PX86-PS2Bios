@@ -225,6 +225,20 @@ fnc DrawFooter(void) \s0,s1,f20
     }
 
     call DrawHint(:Hint.Cross, a1, f20)
+    if (s1 == :Stage.Media)
+    {
+        mov.s f20, f0
+        setreg t0, :Files
+        lw t0, :Files.Box(t0)
+        if (t0 != zero)                     // the options are open, or what they led to
+        {
+            return
+        }
+
+        call DrawHint(:Hint.Triangle, :Text.Options, f20)
+        return
+    }
+
     if (s1 == :Stage.List)
     {
         mov.s f20, f0
@@ -276,22 +290,32 @@ fnc FadeHint(EE a0)                                     // 0 = the button does n
 //------------------------------------------------------------------------------
 // A button and its word. Returns where the next word to the left ends.
 //------------------------------------------------------------------------------
-fnc DrawHint(EE a0, EE a1, COP1 f12) \s0,s1,f20,f21     // button, text, right end
+fnc DrawHint(EE a0, EE a1, COP1 f12)                    // button, text, right end
 {
+    setfpr f13, :Hint.Middle
+    call DrawHintAt(a0, a1, f12, f13)
+}
+
+
+//------------------------------------------------------------------------------
+fnc DrawHintAt(EE a0, EE a1, COP1 f12, COP1 f13) \s0,s1,f20,f21,f22
+{                                                       // the same, and the middle of the line
+    mov.s f22, f13
     s0 = a0
     s1 = a1
     mov.s f20, f12
     call TextWidth(s1)
     sub.s f20, f20, f0                      // left end of the word
     call SetColor(:Color.White)
-    setfpr f13, :Hint.Middle
+    mov.s f13, f22
     call DrawTextAt(s1, f20, f13)
     setfpr f0, $41600000                    // 14
     sub.s f21, f20, f0                      // middle of the button
     call BeginImages(:Texture.Icons)
     setfpr f0, $41080000                    // 8.5
     sub.s f12, f21, f0
-    setfpr f13, $43cd0000                   // 410
+    setfpr f13, $41100000                   // 9
+    sub.s f13, f22, f13
     setfpr f14, $41880000                   // 17
     setfpr f15, $41880000                   // 17
     andi t0, s0, 1                          // two rows of two, from 448 on

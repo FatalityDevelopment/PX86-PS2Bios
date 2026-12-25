@@ -415,7 +415,7 @@ fnc ClearQuads(EE a0, EE a1)                            // address, count of 16 
 
 
 //------------------------------------------------------------------------------
-// Sends Rpc.Tx, and before it a0 bytes of Rpc.Args to the server's buffer
+// Sends Rpc.Tx, and before it a0 bytes of arguments to the server's buffer
 //------------------------------------------------------------------------------
 fnc SendCommand(EE a0)                                  // bytes of arguments, or 0
 {
@@ -424,7 +424,12 @@ fnc SendCommand(EE a0)                                  // bytes of arguments, o
     addiu a1, zero, 1
     if (a0 != zero)
     {
-        setreg t2, :Rpc.Args.Bus
+        lw t2, :Rpc.From(t1)
+        if (t2 == zero)
+        {
+            setreg t2, :Rpc.Args.Bus
+        }
+
         sw t2, $0(t0)
         lw t2, :Rpc.Service(t1)
         lw t2, $4(t2)

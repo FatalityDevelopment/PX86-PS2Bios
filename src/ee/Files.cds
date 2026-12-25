@@ -1,10 +1,11 @@
 /*******************************************************************************
  Browser - Files & Storage: the media, and the list of files
 
- The ROM of the console has no driver for a USB drive or a hard disk, so these two are shown
- but cannot be selected. Neither can a slot without a PS2 card, a drive without files, or the
- host if there is none: an emulator has one, a folder of the computer it runs on. All others
- have a list of their files. Circle goes back folder by folder. Triangle opens the actions:
+ A medium that is not there is shown but cannot be selected: a slot without a PS2 card, a USB
+ port without a stick, a console without a hard disk, a drive without files, or the host if there
+ is none. An emulator has one, a folder of the computer it runs on. All others have a list of
+ their files. The first folder of the hard disk has its partitions. Triangle opens the options of a
+ medium, see Options.cds. Circle goes back folder by folder. Triangle opens the actions:
  they start work in FileWork.cds, which runs in the background.
  ******************************************************************************/
 
@@ -31,14 +32,33 @@ fnc MediumEnabled(EE a0)                                // one of the Medium num
         setreg t0, :Card
         sll t1, a0, 4
         addu t0, t0, t1
-        lw v0, $20(t0)                      // Slot.State
-        sltiu v0, v0, :Slot.Empty           // ready, or it is looked at again after a change
+        lw t0, $20(t0)                      // Slot.State
+        if (t0 == :Slot.Empty)
+        {
+            return 0
+        }
+
+        xori v0, t0, :Slot.Ps1              // also one that can only be formatted
+        sltu v0, zero, v0
         return v0
     }
 
     if (a0 == :Medium.Disc)
     {
         call DiscIn()
+        return v0
+    }
+
+    setreg t0, :Work
+    if (a0 == :Medium.Usb)
+    {
+        lw v0, :Work.Usb(t0)
+        return v0
+    }
+
+    if (a0 == :Medium.Hdd)
+    {
+        lw v0, :Work.Hdd(t0)
         return v0
     }
 
@@ -80,6 +100,16 @@ fnc CheckMedium(void) \s0
     if (v0 != zero)
     {
         return
+    }
+
+    lw t0, :Var.Stage(s0)
+    if (t0 == :Stage.Media)
+    {
+        call CheckOptions()                 // the end of a job must be seen first
+        if (v0 != zero)
+        {
+            return
+        }
     }
 
     call FirstMedium()
@@ -175,34 +205,95 @@ fnc ControlMedia(EE a0) \s0,s1                          // pressed
         }
     }
 
-    andi t0, s1, :Button.Cross
-    if (t0 == zero)
+    andi t0, s1, :Button.Triangle
+    if (t0 != zero)
     {
+        call OpenOptions()
         return
     }
 
+    andi t0, s1, :Button.Cross
+    if (t0 != zero)
+    {
+        call OpenMedium()
+    }
+}
+
+
+//------------------------------------------------------------------------------
+// Opens the list of the selected medium, or asks whether to format it
+//------------------------------------------------------------------------------
+fnc OpenMedium(void)
+{
     setreg t0, :Vars
     lw t0, :Var.Medium(t0)
+    if (t0 == :Medium.Hdd)
+    {
+        setreg t1, :Work
+        lw t1, :Work.Hdd(t1)
+        if (t1 == :Hdd.Empty)
+        {
+            call PlaySound(:Sound.Select)
+            call AskFormat()
+            return
+        }
+    }
+
     if (t0 < :Medium.Usb)
     {
         setreg t1, :Card
         sll t2, t0, 4
         addu t1, t1, t2
         lw t1, $20(t1)                      // Slot.State
+        if (t1 == :Slot.Unformatted)
+        {
+            call PlaySound(:Sound.Select)
+            call AskFormat()
+            return
+        }
+
         if (t1 != :Slot.Ready)
         {
             return
         }
     }
 
-    if (t0 >= :Medium.Disc)
-    {
-        addiu t0, t0, -2                    // Place.Disc, Place.Host
-    }
-
-    daddu a0, t0, zero
+    call MediumPlace()
+    a0 = v0
     call OpenPlace(a0)
 }
+
+
+//------------------------------------------------------------------------------
+fnc MediumPlace(void)                                  // returns the Place number of the selected medium
+{
+    setreg t0, :Vars
+    lw t0, :Var.Medium(t0)
+    setreg t1, :ControlMedia.places
+    sll t0, t0, 2
+    addu t1, t1, t0
+    lw v0, $0(t1)
+}
+
+
+//------------------------------------------------------------------------------
+fnc MediumName(void)                                   // returns the name of the selected medium
+{
+    setreg t0, :Vars
+    lw t0, :Var.Medium(t0)
+    setreg t1, :DrawMedium.names
+    sll t0, t0, 2
+    addu t1, t1, t0
+    lw v0, $0(t1)
+}
+
+ControlMedia.places:                        // in the order of the Medium numbers
+    hexcode 0
+    hexcode 1
+    hexcode :Place.Usb
+    hexcode :Place.Hdd
+    hexcode :Place.Disc
+    hexcode :Place.Host
 
 
 //------------------------------------------------------------------------------
@@ -284,25 +375,14 @@ fnc DrawMedium(EE a0, EE a1) \s0,s1,f20,f21             // thing, its number
     call DrawTextMiddle(a0, f20, f21)
 
 
-    //---------------------------------------------------------------- a card: its free space
-    if (s1 >= :Medium.Usb)
-    {
-        return
-    }
-
-    setreg t0, :Card
-    sll t1, s1, 4
-    addu a0, t0, t1
-    addiu a0, a0, :Card.Slots
-    lw t0, :Slot.State(a0)
-    if (t0 == :Slot.Empty)
-    {
-        return
-    }
-
-    call SlotText(a0)
+    //---------------------------------------------------------------- its free space
+    call MediumText(s1)
     s1 = v0
-    call SetColor(:Color.CardText)
+    if (s1 == zero)
+    {
+        return
+    }
+
     call SetTextSize(56)
     setfpr f0, $41880000                    // 17
     add.s f21, f21, f0
@@ -409,10 +489,17 @@ fnc PickedFile(void)
 
 
 //------------------------------------------------------------------------------
-// Returns how often the card in a slot was changed; the disc and the host have no count
+// Returns how often the card in a slot or the USB stick was changed; the others have no count
 //------------------------------------------------------------------------------
 fnc CardChanges(EE a0)                                  // one of the Place numbers
 {
+    if (a0 == :Place.Usb)
+    {
+        setreg t0, :Work
+        lw v0, :Work.UsbChanges(t0)
+        return v0
+    }
+
     if (a0 >= :Place.Disc)
     {
         return 0
@@ -426,7 +513,7 @@ fnc CardChanges(EE a0)                                  // one of the Place numb
 
 
 //------------------------------------------------------------------------------
-// Runs once a frame while the list is open: its card may be gone, or another one
+// Runs once a frame while the list is open: its card or stick may be gone, or another one
 //------------------------------------------------------------------------------
 fnc CheckList(void) \s0
 {
@@ -439,6 +526,15 @@ fnc CheckList(void) \s0
 
     setreg s0, :Files
     lw a0, :Files.Place(s0)
+    if (a0 == :Place.Usb)
+    {
+        setreg t0, :Work
+        lw t0, :Work.Usb(t0)
+        xori t0, t0, 1
+        sll t0, t0, 1                       // Slot.Empty if there is none
+        goto :CheckList.state
+    }
+
     if (a0 >= :Place.Disc)
     {
         return
@@ -448,6 +544,8 @@ fnc CheckList(void) \s0
     sll t1, a0, 4
     addu t0, t0, t1
     lw t0, $20(t0)                          // Slot.State
+
+    CheckList.state:
     if (t0 >= :Slot.Empty)
     {
         sw zero, :Files.Box(s0)
@@ -725,7 +823,8 @@ define Action.Delete        4
 define Action.Count         5
 
 //------------------------------------------------------------------------------
-// Returns 0 if an action makes no sense here. A disc can only be copied from.
+// Returns 0 if an action makes no sense here. A disc can only be copied from, and partitions
+// are only opened.
 //------------------------------------------------------------------------------
 fnc ActionEnabled(EE a0)                                // one of the Action numbers
 {
@@ -735,6 +834,28 @@ fnc ActionEnabled(EE a0)                                // one of the Action num
     xori t1, t1, 1
     lw t2, :Files.Place(t0)
     lw t3, :Clip.State(t0)
+    if (t2 == :Place.Hdd)
+    {
+        lw t4, :Files.Depth(t0)
+        if (t4 == zero)                     // partitions can only be deleted
+        {
+            if (a0 != :Action.Delete)
+            {
+                return 0
+            }
+
+            if (t1 != zero)
+            {
+                call PickedFile()
+                lhu t1, :File.Name(v0)
+                xori t1, t1, $5f5f          // not those of the system: they start with __
+                sltu t1, zero, t1
+            }
+
+            return t1
+        }
+    }
+
     if (a0 == :Action.Paste)
     {
         if (t2 == :Place.Disc)
@@ -814,6 +935,30 @@ fnc ControlBox(EE a0) \s0,s1,s2                         // pressed
             sw t1, :Work.Stop(s0)
         }
 
+        return
+    }
+
+    if (t0 == :Box.Format)
+    {
+        call ControlFormatBox(s1)
+        return
+    }
+
+    if (t0 == :Box.Options)
+    {
+        call ControlOptions(s1)
+        return
+    }
+
+    if (t0 == :Box.Size)
+    {
+        call ControlSizeBox(s1)
+        return
+    }
+
+    if (t0 == :Box.Info)
+    {
+        call ControlInfoBox(s1)
         return
     }
 
@@ -1153,6 +1298,8 @@ DrawPlaceLine.places:                       // in the order of the Place numbers
     hexcode :Text.Card2
     hexcode :Text.CdDrive
     hexcode :Text.Host
+    hexcode :Text.Usb
+    hexcode :Text.Hdd
 
 
 //------------------------------------------------------------------------------
@@ -1262,7 +1409,10 @@ fnc DrawBox(void) \s0,s1,s2
     {
         if (t0 != :Stage.Saves)
         {
-            return
+            if (t0 != :Stage.Media)
+            {
+                return
+            }
         }
     }
 
@@ -1314,6 +1464,30 @@ fnc DrawBox(void) \s0,s1,s2
         return
     }
 
+    if (s1 == :Box.Format)
+    {
+        call DrawFormatBox()
+        return
+    }
+
+    if (s1 == :Box.Options)
+    {
+        call DrawOptions()
+        return
+    }
+
+    if (s1 == :Box.Size)
+    {
+        call DrawSizeBox()
+        return
+    }
+
+    if (s1 == :Box.Info)
+    {
+        call DrawInfoBox()
+        return
+    }
+
     call DrawPlate(232, 196, 364, 100, $80301408)
     if (s1 == :Box.Message)
     {
@@ -1344,6 +1518,21 @@ fnc DrawBox(void) \s0,s1,s2
     setreg t0, :Work
     lw t0, :Work.Job(t0)
     setreg a0, :Text.Deleting
+    if (t0 == :Job.Remove)
+    {
+        setreg a0, :Text.Finishing
+    }
+
+    if (t0 == :Job.Sizes)
+    {
+        setreg a0, :Text.Checking
+    }
+
+    if (t0 == :Job.NewPart)
+    {
+        setreg a0, :Text.Creating
+    }
+
     if (t0 == :Job.Paste)
     {
         setreg a0, :Text.Copying
@@ -1352,6 +1541,11 @@ fnc DrawBox(void) \s0,s1,s2
     if (t0 == :Job.Rename)
     {
         setreg a0, :Text.Renaming
+    }
+
+    if (t0 == :Job.Format)
+    {
+        setreg a0, :Text.Formatting
     }
 
     lw t0, :Work.Stop(s0)
@@ -1367,6 +1561,19 @@ fnc DrawBox(void) \s0,s1,s2
     lw t1, :Work.Total(s0)
     if (t1 == zero)
     {
+        setreg t0, :Work                    // one step that takes its time: the bar runs through
+        lw t2, :Work.Job(t0)
+        if (t2 == :Job.Format)
+        {
+            lw t0, :Work.Pictures(t0)
+            sll t0, t0, 2
+            andi t0, t0, 255
+            addiu a0, t0, 256
+            s1 = a0
+            call SetColor($80ffc070)
+            call DrawRect(s1, 262, 60, 6)
+        }
+
         return
     }
 
@@ -1402,9 +1609,28 @@ fnc DrawAsk(EE a0, EE a1) \s0,s1                        // its name, 0 = Cancel 
     call AddText(:Text.Line, :Text.DeleteAsk)
     call AddText(v0, s0)
     call AddText(v0, :Text.Ask)
-    call DrawBoxText(:Text.Line, 224)
+    call AtPartitions()
+    if (v0 == zero)
+    {
+        call DrawBoxText(:Text.Line, 224)
+    }
+    else
+    {
+        call DrawBoxText(:Text.Line, 212)
+        call DrawBoxText(:Text.EraseAsk, 235)
+    }
+
+    call DrawAnswers(s1, :Text.Delete)
+}
+
+
+//------------------------------------------------------------------------------
+fnc DrawAnswers(EE a0, EE a1) \s0                        // 0 = Cancel is selected, the other answer
+{
+    daddu t0, a0, zero
+    s0 = a1
     addiu a0, zero, 254
-    if (s1 != zero)
+    if (t0 != zero)
     {
         addiu a0, zero, 424
     }
@@ -1417,7 +1643,7 @@ fnc DrawAsk(EE a0, EE a1) \s0,s1                        // its name, 0 = Cancel 
     call DrawTextMiddle(:Text.Cancel, f12, f13)
     setfpr f12, $43f98000                   // 499
     setfpr f13, $43850000                   // 266
-    call DrawTextMiddle(:Text.Delete, f12, f13)
+    call DrawTextMiddle(s0, f12, f13)
 }
 
 
@@ -1463,6 +1689,10 @@ string Text.Rename "Rename"
 string Text.Renaming "Renaming..."
 string Text.Delete "Delete"
 string Text.Cancel "Cancel"
+string Text.Format "Format"
+string Text.Formatting "Formatting, this may take a moment..."
+string Text.Finishing "Finishing..."
+string Text.Creating "Creating the partition..."
 string Text.DeleteAsk "Delete "
 string Text.Ask "?"
 string Text.Copying "Copying..."

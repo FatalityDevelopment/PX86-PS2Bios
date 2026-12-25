@@ -22,10 +22,16 @@ configurations, and sets up the console.
 
 ![Files & Storage](screenshots/files-and-storage.png)
 
-- Browses the files and folders of both memory cards, the disc and the Host Directory, a folder of the
-  computer that the emulator shares
+- Browses the files and folders of both memory cards, a USB drive, the hard disk, the disc and the Host
+  Directory, a folder of the computer that the emulator shares
+- Reads and writes USB drives with FAT12, FAT16, FAT32 and exFAT, which can be plugged in at any time
+- Opens the PFS partitions of the hard disk, deletes them, and creates new ones of any size
+  up to all that is free
+- Formats memory cards and the hard disk, after asking, and shows how far it is
+- Shows the free space of cards and drives, more information about each, and takes a USB drive out safely
 - Copies, cuts, pastes, renames and deletes files and whole folders
-- Copies between the cards and the Host Directory, and from the disc to either
+- Copies between the cards, the USB drive, the hard disk and the Host Directory, and from the disc to all
+  of them
 - Checks the free space before a copy, which can be stopped at any time
 
 | Files | Actions |

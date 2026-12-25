@@ -44,6 +44,17 @@ fnc ControlScreen(EE a0, EE a1) \s0,s1,s2               // pressed, held
         return
     }
 
+    if (t0 == :Stage.Media)                 // or over the media
+    {
+        setreg t1, :Files
+        lw t1, :Files.Box(t1)
+        if (t1 != zero)
+        {
+            call ControlBox(s1)
+            return
+        }
+    }
+
     if (t0 == :Stage.Saves)                 // or over the saves
     {
         setreg t1, :Files
@@ -223,6 +234,12 @@ fnc CheckScreens(void) \s0,s1
     {
         addiu t1, zero, 1
         sw t1, :Card.Pick(t0)
+    }
+
+    lw t0, :Var.Stage(s0)
+    if (t0 == :Stage.Media)
+    {
+        call CheckOptions()
     }
 
     call CheckMedium()
@@ -481,6 +498,12 @@ fnc SlotText(EE a0)                                     // its variables
         return v0
     }
 
+    if (t0 == :Slot.Unformatted)
+    {
+        call SetColor(:Color.Red)
+        return :Text.Unformatted
+    }
+
     setreg t1, :Slot.Texts
     sll t0, t0, 2
     addu t0, t0, t1
@@ -516,5 +539,5 @@ Slot.Texts:                                 // in the order of the Slot states
 string Text.Free " KB free"
 string Text.Save " save"
 string Text.Saves " saves"
-string Text.Unformatted "Not formatted"
+string Text.Unformatted "Not Formatted"
 string Text.Ps1Card "PlayStation card"

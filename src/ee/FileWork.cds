@@ -1,7 +1,7 @@
 /*******************************************************************************
  Browser - lists, copies and deletes files. All of it runs in the background, see Work.cds.
 
- A memory card and the host take paths, a disc (ISO 9660) the first sector of a file. All entries
+ A memory card, the host, a stick and the hard disk take paths, a disc (ISO 9660) the first sector of a file. All entries
  have the form of Card.GetList; those of a disc have their first sector at File.Block.
 
  Many consoles cannot give a file another name: then it is copied to the new name, and the
@@ -152,8 +152,11 @@ fnc PasteEntry(void) \s0,s1,s2,s6
     {                                       // may have been replaced
         lw a1, :Clip.Changes(s0)
         call SameCard(s1, a1)
-        setreg s6, :Text.OtherCard
-        beq v0, zero, :PasteEntry.end
+        s6 = v0
+        call ChangedText(s1)
+        t0 = s6
+        s6 = v0
+        beq t0, zero, :PasteEntry.end
         nop
 
         call AddText(:Work.Path, :Clip.Path)
@@ -277,9 +280,23 @@ fnc DeleteEntry(void) \s0,s1
     lw a0, :Files.Place(s0)
     lw a1, :Files.Changes(s0)
     call SameCard(a0, a1)
-    setreg s1, :Text.OtherCard
-    beq v0, zero, :DeleteEntry.end
+    s1 = v0
+    lw a0, :Files.Place(s0)
+    call ChangedText(a0)
+    t0 = s1
+    s1 = v0
+    beq t0, zero, :DeleteEntry.end
     nop
+
+    call AtPartitions()
+    if (v0 != zero)
+    {
+        call PickedFile()
+        addiu a0, v0, :File.Name
+        call DeletePartition(a0)
+        s1 = v0
+        goto :DeleteEntry.end
+    }
 
     call PickedFile()
     daddu a2, v0, zero
@@ -314,8 +331,12 @@ fnc RenameEntry(void) \s0,s1,s2
     lw a0, :Files.Place(s0)
     lw a1, :Files.Changes(s0)
     call SameCard(a0, a1)
-    setreg s1, :Text.OtherCard              // s1 = why it failed
-    beq v0, zero, :RenameEntry.end
+    s1 = v0
+    lw a0, :Files.Place(s0)
+    call ChangedText(a0)
+    t0 = s1
+    s1 = v0                                 // s1 = why it failed
+    beq t0, zero, :RenameEntry.end
     nop
 
     call PickedFile()
@@ -496,6 +517,12 @@ fnc EntryPath(EE a0, EE a1) \s0                         // folder, name; writes 
 //------------------------------------------------------------------------------
 fnc SameCard(EE a0, EE a1) \s0,s1                       // slot, count
 {
+    if (a0 >= :Place.Usb)
+    {
+        call SameDrive(a0, a1)
+        return
+    }
+
     s0 = a0
     s1 = a1
     call CardFree(s0)
@@ -507,6 +534,17 @@ fnc SameCard(EE a0, EE a1) \s0,s1                       // slot, count
     call CardChanges(s0)
     xor v0, v0, s1
     sltiu v0, v0, 1
+}
+
+
+//------------------------------------------------------------------------------
+fnc ChangedText(EE a0)                                  // place; what to say if SameCard returns 0
+{
+    setreg v0, :Text.OtherCard
+    if (a0 >= :Place.Usb)
+    {
+        setreg v0, :Text.OtherDrive
+    }
 }
 
 
@@ -754,11 +792,12 @@ fnc FindProtected(void)
 
 
 //------------------------------------------------------------------------------
-// Returns 0 if there is room for the nodes on a card, or a text
+// Returns 0 if there is room for the nodes in a place, or a text
 //------------------------------------------------------------------------------
-fnc TreeFits(EE a0)                                     // slot
+fnc TreeFits(EE a0) \s0                                 // place
 {
-    call CardFree(a0)
+    s0 = a0
+    call CardFree(s0)
     if (v0 < 0)
     {
         return :Text.CannotRead
@@ -767,6 +806,23 @@ fnc TreeFits(EE a0)                                     // slot
     setreg t2, :Files
     lw t0, :Work.Total(t2)
     lw t1, :Work.Count(t2)
+    if (s0 >= :Place.Usb)                   // the end of each file takes a whole zone
+    {
+        setreg t3, :Store
+        lw t3, :Store.Zone(t3)
+        addiu t1, t1, 1
+        mult t1, t3
+        mflo t1
+        addu t0, t0, t1
+        sltu t0, v0, t0
+        if (t0 != zero)
+        {
+            return :Text.DriveFull
+        }
+
+        return 0
+    }
+
     srl t1, t1, 1                           // two names take a KB
     addu t0, t0, t1
     addiu t0, t0, 2
@@ -877,6 +933,7 @@ fnc CopyNode(EE a0) \s0,s1,s2,s3,s4,s5,s6,s7            // number
     call NodeAt(s1)
     s2 = v0                                 // s2 = node
     call KeepHostName(s1)
+    call KeepDriveName(s1)
     call NodePath(:Work.Path, :Files.Path, s1)
     lw a0, :Files.Place(s0)
     lhu t0, :File.Attributes(s2)
@@ -1041,6 +1098,12 @@ fnc ListCard(EE a0, EE a1, EE a2) \s0,s1                // slot, path, where to
 {
     s0 = a0
     s1 = a2
+    if (a0 >= :Place.Usb)
+    {
+        call ListDrive(a0, a1, a2)
+        return
+    }
+
     if (a0 == :Place.Host)
     {
         call ListHost(a1, a2)
@@ -1423,10 +1486,12 @@ string Text.SameFolder "It is in this folder already"
 string Text.Inside "A folder cannot go into itself"
 string Text.Exists "This folder has something with that name"
 string Text.Full "There is not enough space on the card"
+string Text.DriveFull "There is not enough space on the drive"
 string Text.Protected "It is protected"
 string Text.StillThere "Copied, but the original cannot be deleted"
 string Text.OtherDisc "Another disc is in the drive"
 string Text.OtherCard "The card was changed"
+string Text.OtherDrive "The drive was changed"
 string Text.NoDiscIn "There is no disc in the drive"
 string Text.NoFiles "The disc has no files"
 string Text.TooMany "It has too many files"

@@ -333,6 +333,7 @@ fnc SelectItem(void)
     if (t0 == :Menu.Files)
     {
         sw zero, :Var.Medium(t9)            // CheckMedium finds one that can be opened
+        call SetBox(:Box.None)
         call OpenStage(:Stage.Media)
         return
     }

@@ -59,8 +59,31 @@ fnc UpdateWork(void)
     lw t0, :Var.Mailbox(t0)
     if (t0 == zero)
     {
+        setreg t0, :Work
+        lw t1, :Work.Pictures(t0)
+        addiu t1, t1, 1
+        sw t1, :Work.Pictures(t0)
         call SwitchTask()
     }
+}
+
+
+//------------------------------------------------------------------------------
+// For a job: returns when the menu has drawn and shown a picture with what the job set before
+//------------------------------------------------------------------------------
+fnc WaitPicture(void) \s0
+{
+    setreg t0, :Work
+    lw s0, :Work.Pictures(t0)
+    addiu s0, s0, 2                         // the first one may have been drawn already
+
+    WaitPicture.next:
+        call SwitchTask()
+        setreg t0, :Work
+        lw t0, :Work.Pictures(t0)
+        subu t0, t0, s0
+        bltz t0, :WaitPicture.next
+        nop
 }
 
 
@@ -105,6 +128,7 @@ fnc WorkMain(void) \s0
             call FindHost()
         }
 
+        call UpdateDrives()
         lw t0, :Work.Job(s0)
         bne t0, zero, :WorkMain.job
         nop
@@ -138,6 +162,8 @@ fnc WorkMain(void) \s0
         jalr t1
         nop
 
+        call ForgetSpace()
+        call ReleaseDisk()
         beq zero, zero, :WorkMain.next
         sw zero, :Work.Job(s0)
 }
@@ -154,6 +180,11 @@ WorkMain.jobs:                              // in the order of the Job numbers
     hexcode :StoreNet
     hexcode :DeleteNet
     hexcode :RenameEntry
+    hexcode :FormatPlace
+    hexcode :ReadInfo
+    hexcode :RemoveStick
+    hexcode :ReadSizes
+    hexcode :NewPartition
 
 
 //------------------------------------------------------------------------------
@@ -225,7 +256,8 @@ fnc WaitIop(void)
 
 //------------------------------------------------------------------------------
 // What follows is for memory cards, and for the host with Place.Host as the slot: then the
-// functions of HostFile.cds do it. The numbers of its files have the bit Host.File.
+// functions of HostFile.cds do it. The numbers of its files have the bit Host.File. Place.Usb
+// and Place.Hdd lead to Drive.cds in the same way, and its files have the bit Drive.File.
 //------------------------------------------------------------------------------
 
 //------------------------------------------------------------------------------
@@ -250,6 +282,12 @@ fnc PathArgs(EE a0, EE a1, EE a2) \s0,s1,s2
 //------------------------------------------------------------------------------
 fnc CardOpen(EE a0, EE a1, EE a2)                       // slot, path, one of the Open numbers
 {
+    if (a0 >= :Place.Usb)
+    {
+        call DriveOpen(a0, a1, a2)
+        return
+    }
+
     if (a0 == :Place.Host)
     {
         call HostOpen(a1, a2)
@@ -264,6 +302,13 @@ fnc CardOpen(EE a0, EE a1, EE a2)                       // slot, path, one of th
 //------------------------------------------------------------------------------
 fnc CardClose(EE a0) \s0                                // file; returns 0, or below 0
 {
+    srl t0, a0, 29                          // Drive.File
+    if (t0 == 1)
+    {
+        call DriveClose(a0)
+        return
+    }
+
     srl t0, a0, 30                          // Host.File
     if (t0 == 1)
     {
@@ -281,7 +326,8 @@ fnc CardClose(EE a0) \s0                                // file; returns 0, or b
 
 //------------------------------------------------------------------------------
 // Returns the bytes read. The place must be a multiple of 64 and have room for a multiple of
-// 16, so that nothing comes back in Card.Info.
+// 16. The end of a file that does not fill 16 bytes comes back in Card.Info, and goes to its place
+// from there.
 //------------------------------------------------------------------------------
 fnc CardRead(EE a0, EE a1, EE a2) \s0,s1,s2             // file, where to, bytes
 {
@@ -290,6 +336,13 @@ fnc CardRead(EE a0, EE a1, EE a2) \s0,s1,s2             // file, where to, bytes
     addiu s2, a2, 47                        // more than 16 and a multiple of it
     srl s2, s2, 4
     sll s2, s2, 4
+    srl t0, s0, 29                          // Drive.File
+    if (t0 == 1)
+    {
+        call DriveRead(s0, s1, s2)
+        return
+    }
+
     srl t0, s0, 30                          // Host.File
     if (t0 == 1)
     {
@@ -306,13 +359,29 @@ fnc CardRead(EE a0, EE a1, EE a2) \s0,s1,s2             // file, where to, bytes
     sw t1, $18(t0)
     setreg t1, :Card.Info.Bus
     sw t1, $1c(t0)
+    setreg t0, :Card.Info
+    sw zero, :Ends.Tail(t0)
     call IopCall(:Rpc.Card, :Card.Read, 48)
+    s0 = v0
+    setreg t0, :Card.Info
+    lw a0, :Ends.TailTo(t0)
+    addiu a1, t0, :Ends.TailData
+    lw a2, :Ends.Tail(t0)
+    call CopyEnd(a0, a1, a2)
+    return s0
 }
 
 
 //------------------------------------------------------------------------------
 fnc CardWrite(EE a0, EE a1, EE a2) \s0,s1,s2            // file, from, bytes; returns the bytes
 {
+    srl t0, a0, 29                          // Drive.File
+    if (t0 == 1)
+    {
+        call DriveWrite(a0, a1, a2)
+        return
+    }
+
     srl t0, a0, 30                          // Host.File
     if (t0 == 1)
     {
@@ -339,6 +408,12 @@ fnc CardWrite(EE a0, EE a1, EE a2) \s0,s1,s2            // file, from, bytes; re
 //------------------------------------------------------------------------------
 fnc CardList(EE a0, EE a1, EE a2, EE a3) \s0,s1         // slot, path with *, where to, most
 {
+    if (a0 >= :Place.Usb)
+    {
+        call DriveFind(a0, a1, a2)
+        return
+    }
+
     if (a0 == :Place.Host)
     {
         call HostFind(a1, a2)
@@ -360,6 +435,12 @@ fnc CardList(EE a0, EE a1, EE a2, EE a3) \s0,s1         // slot, path with *, wh
 //------------------------------------------------------------------------------
 fnc CardDelete(EE a0, EE a1)                            // slot, path; returns 0, or below 0
 {
+    if (a0 >= :Place.Usb)
+    {
+        call DriveDelete(a0, a1)
+        return
+    }
+
     if (a0 == :Place.Host)
     {
         call HostDelete(a1)
@@ -376,6 +457,12 @@ fnc CardDelete(EE a0, EE a1)                            // slot, path; returns 0
 //------------------------------------------------------------------------------
 fnc CardSetInfo(EE a0, EE a1, EE a2, EE a3) \s0         // slot, path, Info.Dates or .All, entry
 {
+    if (a0 >= :Place.Usb)
+    {
+        call DriveSetDates(a0, a1, a3)
+        return
+    }
+
     if (a0 == :Place.Host)
     {
         call HostSetDates(a1, a3)
@@ -401,6 +488,12 @@ fnc CardSetInfo(EE a0, EE a1, EE a2, EE a3) \s0         // slot, path, Info.Date
 //------------------------------------------------------------------------------
 fnc CardRename(EE a0, EE a1, EE a2) \s0                 // slot, path, new name
 {
+    if (a0 >= :Place.Usb)
+    {
+        call DriveRename(a0, a1, a2)
+        return
+    }
+
     if (a0 == :Place.Host)                  // FILEIO has nothing for that
     {
         return -1
@@ -428,6 +521,12 @@ fnc CardRename(EE a0, EE a1, EE a2) \s0                 // slot, path, new name
 //------------------------------------------------------------------------------
 fnc CardFree(EE a0) \s0                                 // slot
 {
+    if (a0 >= :Place.Usb)
+    {
+        call DriveFree(a0)
+        return
+    }
+
     if (a0 == :Place.Host)                  // nobody knows
     {
         setreg v0, $7fffffff
@@ -435,17 +534,7 @@ fnc CardFree(EE a0) \s0                                 // slot
     }
 
     s0 = a0
-    call ClearArgs()
-    setreg t0, :Rpc.Args
-    sw s0, $04(t0)
-    addiu t1, zero, 1
-    sw t1, $0c(t0)
-    sw t1, $10(t0)
-    setreg t1, :Card.Info.Bus
-    sw t1, $1c(t0)
-    setreg t0, :Card.Info
-    sw zero, :Info.Type(t0)
-    call IopCall(:Rpc.Card, :Card.GetInfo, 48)
+    call AskCard(s0)
     if (v0 != zero)
     {
         call CountChange(s0)
@@ -460,6 +549,27 @@ fnc CardFree(EE a0) \s0                                 // slot
     {
         return -1
     }
+}
+
+
+//------------------------------------------------------------------------------
+// Fills Card.Info. Returns 0 for the same card as before, -1 for another one, -2 if it is not
+// formatted.
+//------------------------------------------------------------------------------
+fnc AskCard(EE a0) \s0                                  // slot
+{
+    s0 = a0
+    call ClearArgs()
+    setreg t0, :Rpc.Args
+    sw s0, $04(t0)
+    addiu t1, zero, 1
+    sw t1, $0c(t0)
+    sw t1, $10(t0)
+    setreg t1, :Card.Info.Bus
+    sw t1, $1c(t0)
+    setreg t0, :Card.Info
+    sw zero, :Info.Type(t0)
+    call IopCall(:Rpc.Card, :Card.GetInfo, 48)
 }
 
 

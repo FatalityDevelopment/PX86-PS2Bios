@@ -687,7 +687,7 @@ fnc PutIconPoints(EE a0, EE a1, COP1 f12, COP1 f13) \s0,s1,s2,s3,s4,f20,f21,f22,
         add.s f3, f3, f24
         mul.s f1, f1, f23
         add.s f1, f1, f25
-        add.s f4, f26, f4
+        sub.s f4, f26, f4                   // the front looks to where z is below 0
         mtc1 zero, f5
         max.s f3, f3, f5
         max.s f1, f1, f5

@@ -46,7 +46,12 @@ fnc DispatchInterrupts(void) \s0,s1,s2
 
                 if (s2 == 12)
                 {
-                    call RunAlarms()
+                    lui t0, $8001
+                    lw t0, :K.AlarmHandler(t0)
+                    jalr t0
+                    nop
+
+                    di
                 }
 
                 if (s2 == 15)

@@ -436,12 +436,6 @@ fnc DoLoadStart(EE a0, EE a1, EE a2, EE a3) \s0,s1,s2,s3
 fnc ReadFile(EE a0) \s0,s1,s2,s3
 {
     s0 = a0
-    call IsIllegalDevice(s0)
-    if (v0 != zero)
-    {
-        return -201
-    }
-
     addu a0, s0, zero
     addiu a1, zero, 1
     jal :Open
@@ -609,60 +603,13 @@ fnc DropModule(EE a0) \s0                               // description
 
 
 //------------------------------------------------------------------------------
-// 0 if modules may come from this path: spaces, a device name, a unit or ":"
+// 0 if modules may come from this path. Any device is good: programs load modules
+// from their own ones. Programs that want more than their console
+// allows write "return 0" over these two instructions.
 //------------------------------------------------------------------------------
-fnc IsIllegalDevice(EE a0)
-{
-    addiu t1, zero, 32
-
-    IsIllegalDevice.space:
-        lbu t0, $0(a0)
-        beq t0, t1, :IsIllegalDevice.space
-        addiu a0, a0, 1
-
-    addiu a0, a0, -1
-    setreg t2, :BootDevices
-
-    IsIllegalDevice.next:
-        addu t3, a0, zero
-        lbu t0, $0(t2)
-        beq t0, zero, :IsIllegalDevice.none
-        nop
-
-    IsIllegalDevice.compare:                // each name in the list ends with a 0
-        lbu t0, $0(t2)
-        lbu t1, $0(t3)
-        beq t0, zero, :IsIllegalDevice.end
-        addiu t2, t2, 1
-
-        beq t0, t1, :IsIllegalDevice.compare
-        addiu t3, t3, 1
-
-    IsIllegalDevice.skip:
-        lbu t0, $0(t2)
-        bne t0, zero, :IsIllegalDevice.skip
-        addiu t2, t2, 1
-
-        beq zero, zero, :IsIllegalDevice.next
-        nop
-
-    IsIllegalDevice.end:                    // 0 to 9 and ":" follow each other
-        addiu t1, t1, -48
-        sltiu t0, t1, 11
-        beq t0, zero, :IsIllegalDevice.next
-        nop
-
-        return 0
-
-    IsIllegalDevice.none:
-        return 1
-}
-
-BootDevices:
-    hexcode $006d6f72                       // "rom"
-    hexcode $6f726463                       // "cdrom"
-    hexcode $6f68006d                       // "host"
-    hexcode $00007473
+IsIllegalDevice:
+    jr ra
+    addu v0, zero, zero
 
 
 //==============================================================================

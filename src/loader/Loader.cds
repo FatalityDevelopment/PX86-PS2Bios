@@ -7,8 +7,9 @@
  modules from ROM again before OpSystem starts. If a program cannot be loaded, OpSystem
  starts as well.
 
- It stays below $00100000, where programs begin. The drive belongs to the IOP, so
- all reading goes through the disc service of the IOP kernel (src/iop/Disc.cds).
+ Its code and its variables stay below $00088000. Most programs begin at $00100000, some
+ lower; the buffer for the sectors goes where the program does not come. The drive
+ belongs to the IOP, so all reading goes through the disc service of the IOP kernel (src/iop/Disc.cds).
  ******************************************************************************/
 
 define Sys.LoadExecPS2      $06
@@ -29,10 +30,12 @@ define Req.Data             $68
 define Req.Reply            $6c
 define Req.Command          $7c
 
-define Buffer               $000d0000       // 16 sectors
-define Header               $000d8000       // first sector of the program
-define Args                 $000d9000       // argc, argv[16], text
-define Stack                $000e0000
+define Header               $00083000       // first sector of the program
+define Args                 $00083800       // argc, argv[16], text
+define Stack                $00083a00
+define StackSize            $00004600       // up to $88000: unpacking takes 11 KB
+define Lowest               $00088000       // programs begin here or above
+define Buffer.Size          $8000           // 16 sectors
 
 
 //==============================================================================
@@ -44,7 +47,7 @@ address $00082000
 Loader:
     addiu a0, zero, 0                       // gp
     setreg a1, :Stack
-    setreg a2, $00010000
+    setreg a2, :StackSize
     setreg a3, :Args
     setreg t0, :Halt
     addiu v1, zero, :Sys.SetupThread
@@ -315,7 +318,7 @@ fnc RestartIop(EE a0) \s0                               // command
     call SetSifReg(a0, 0)
 }
 
-string Text.DiscModules "rom0:UDNL"
+string Text.DiscModules "rom0:UDNL cdrom0:"        // with any image that is on the disc
 string Text.RomModules "rom0:BOOT"
 
 
@@ -366,6 +369,7 @@ fnc ReadSectors(EE a0, EE a1)                           // first sector, count
     sw a0, :Req.Lsn(t0)
     sw a1, :Req.Count(t0)
     setreg t1, :Buffer
+    lw t1, $0(t1)
     sw t1, :Req.Data(t0)
     call Request(2)
     setreg t0, :Reply
@@ -398,6 +402,7 @@ fnc LoadProgram(EE a0) \s0,s1,s2                        // path
 
     setreg a0, :Header                      // Buffer is needed for the segments
     setreg a1, :Buffer
+    lw a1, $0(a1)
     call Copy(a0, a1, 2048)
     setreg t0, :Header
     lw t1, $0(t0)
@@ -412,6 +417,23 @@ fnc LoadProgram(EE a0) \s0,s1,s2                        // path
         return 0
     }
 
+    lw t1, $1c(t0)
+    lhu t2, $2c(t0)
+    sll t2, t2, 5
+    addu t1, t1, t2
+    sltiu t1, t1, 2049                      // only the program headers in the first sector are known
+    if (t1 == zero)
+    {
+        return 0
+    }
+
+    call PlaceBuffer()
+    if (v0 == zero)
+    {
+        return 0
+    }
+
+    setreg t0, :Header
     lw t1, $1c(t0)
     addu s1, t0, t1                         // program headers
     lhu s2, $2c(t0)
@@ -433,6 +455,69 @@ fnc LoadProgram(EE a0) \s0,s1,s2                        // path
 
     setreg t0, :Header
     lw v0, $18(t0)
+}
+
+
+//------------------------------------------------------------------------------
+// Looks for a place for Buffer that no segment touches: below $00100000, or else from
+// the end of memory down. Returns 0 if there is none. The first sector is in Header.
+//------------------------------------------------------------------------------
+Buffer:                                     // its address
+    hexcode $000f8000
+
+fnc PlaceBuffer(void)
+{
+    setreg v0, $000f8000
+    setreg v1, :Header
+    lw t0, $1c(v1)
+    addu v1, v1, t0                         // program headers
+    setreg t8, :Buffer.Size
+
+    PlaceBuffer.try:
+        setreg t0, :Header
+        lhu t1, $2c(t0)
+        daddu t0, v1, zero
+        addu t2, v0, t8                     // the place ends here
+
+    PlaceBuffer.segment:
+        beq t1, zero, :PlaceBuffer.end
+        lw t3, $0(t0)
+
+        addiu t1, t1, -1
+        addiu t4, zero, 1
+        lw t5, $8(t0)                       // address
+        lw t6, $14(t0)                      // and size in memory
+        bne t3, t4, :PlaceBuffer.segment
+        addiu t0, t0, $20
+
+        addu t6, t5, t6
+        sltu t5, t5, t2
+        sltu t6, v0, t6
+        and t5, t5, t6
+        beq t5, zero, :PlaceBuffer.segment
+        nop
+
+        setreg t3, :Lowest
+        beq v0, t3, :PlaceBuffer.above
+        lui t4, $0010
+
+        beq v0, t4, :PlaceBuffer.none
+        nop
+
+        beq zero, zero, :PlaceBuffer.try
+        subu v0, v0, t8
+
+    PlaceBuffer.above:
+        setreg v0, $01ff8000
+        beq zero, zero, :PlaceBuffer.try
+        nop
+
+    PlaceBuffer.none:
+        return 0
+
+    PlaceBuffer.end:
+        setreg t0, :Buffer
+        sw v0, $0(t0)
 }
 
 
@@ -596,7 +681,7 @@ fnc LoadSegment(EE a0, EE a1) \s0,s1,s2,s3,s4,s5,s6     // file's first sector, 
     }
 
     lw s2, $8(s6)
-    lui t0, $0010
+    setreg t0, :Lowest
     sltu t0, s2, t0
     if (t0 != zero)                         // this program and the kernel are there
     {
@@ -634,6 +719,7 @@ fnc LoadSegment(EE a0, EE a1) \s0,s1,s2,s3,s4,s5,s6     // file's first sector, 
         }
 
         setreg a1, :Buffer
+        lw a1, $0(a1)
         addu a1, a1, s1
         call Copy(s2, a1, s5)
         addu s0, s0, s4

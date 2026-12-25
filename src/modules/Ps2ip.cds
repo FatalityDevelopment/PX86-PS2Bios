@@ -8925,7 +8925,7 @@ QueryLibrary:
 
     hexcode $41e00000
     hexcode 0
-    hexcode $00000101
+    hexcode $00010101                       // mode 1: it also loads without an adaptor
     hexcode $70616d73                       // "smapdrv"
     hexcode $00767264
 

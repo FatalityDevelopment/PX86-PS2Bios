@@ -21,7 +21,9 @@ its own. It is linked as the submodule `src/opsystem`: this repository records w
     git clone --recurse-submodules <this repository>    # both at once
     git submodule update --init                         # the recorded version, after a clone without it or a pull
     git submodule update --remote                       # the newest version; commit src/opsystem to record it
-    powershell -File build.ps1 -OpSystem ..\PX86-PS2BiosBrowser     # another copy on the disk, to try changes
+
+If the folder `PX86-PS2BiosBrowser` is next to this repository, every build takes OpSystem from there, as it is at that moment.
+Without it the build takes `src/opsystem`. `build.ps1 -OpSystem folder` takes another copy.
 
 The build compiles it and compresses it with `CD3_Compile -pack`, so the ROM holds an executable that unpacks itself.
 
@@ -40,21 +42,24 @@ ROM file names have at most 9 characters, so `OpSystem.elf` is stored as `OPSYST
 | `src/reset` | reset vector, ROM directory and file list |
 | `src/ee` | EE kernel: threads, semaphores, interrupts, alarms, SIF, TLB, program loading, unpacking |
 | `src/iop` | IOP kernel: sysmem, loadcore, intrman, dmacman, heaplib, vblank, secrman, excepman; NVM setup |
-| `src/modules` | IOP modules in ROM: `TIMEMANI` (hardware timers), `SYSCLIB` (memory, text, numbers, printf), `THREADMAN` (threads), `STDIO`, `SIFMAN` (transfers to the EE), `SIFCMD` (commands and remote calls), `IOMAN` (files and devices), `MODLOAD` (loads modules), `ROMDRV` (device rom0), `LOADFILE` and `FILEIO` (modules, programs, files and IOP memory for the EE), `SIO2MAN` (the port of controllers and cards), `PADMAN` (controllers for the EE), `MCMAN` (memory cards), `MCSERV` (memory cards for the EE), `LIBSD` (the sound processor), `CLEARSPU` (silences it), `CDVDMAN` (the CD/DVD drive, devices cdrom and cdrom0), `CDVDFSV` (the drive for the EE), `DEV9` (the expansion bay), `ATAD` (the hard disk's commands), `HDD` (partitions, device hdd0), `PFS` (files on a partition, device pfs0), `FILEXIO` (all file calls for the EE), `SMAP` (the network adaptor), `PS2IP` (TCP/IP), `PS2IPS` (sockets for the EE), `USBD` (USB devices and hubs), `USBMASS` (USB sticks), `MASSFS` (files on them, device mass), `SSBUSC` (timing of the devices on the IOP's bus), `EESYNC` (tells the EE that the IOP has started) |
+| `src/modules` | IOP modules in ROM: `TIMEMANI` (hardware timers), `SYSCLIB` (memory, text, numbers, printf), `THREADMAN` (threads), `STDIO`, `SIFMAN` (transfers to the EE), `SIFCMD` (commands and remote calls), `IOMAN` (files and devices), `MODLOAD` (loads modules), `ROMDRV` (device rom0), `LOADFILE` and `FILEIO` (modules, programs, files and IOP memory for the EE), `SIO2MAN` (the port of controllers and cards), `PADMAN` (controllers for the EE), `XSIO2MAN`, `XMTAPMAN` and `XPADMAN` (the port, multitaps and controllers for programs that use multitaps), `MCMAN` (memory cards), `MCSERV` (memory cards for the EE), `XMCMAN` and `XMCSERV` (the same with multitaps), `LIBSD` (the sound processor), `CLEARSPU` (silences it), `CDVDMAN` (the CD/DVD drive, devices cdrom and cdrom0), `CDVDFSV` (the drive for the EE), `DEV9` (the expansion bay), `ATAD` (the hard disk's commands), `HDD` (partitions, device hdd0), `PFS` (files on a partition, device pfs0), `FILEXIO` (all file calls for the EE), `SMAP` (the network adaptor), `PS2IP` (TCP/IP), `PS2IPS` (sockets for the EE), `USBD` (USB devices and hubs), `USBMASS` (USB sticks), `MASSFS` (files on them, device mass), `SSBUSC` (timing of the devices on the IOP's bus), `EESYNC` (tells the EE that the IOP has started) |
 | `src/opsystem` | the program that runs after boot, a submodule |
 | `src/loader` | loads programs from a disc, and starts OpSystem again after them |
 
 ## Starting discs
 
 - `LoadExecPS2()` of a program on the disc starts `LOADER` from ROM, below the memory that programs use. OpSystem starts games this way,
-  and games start their other programs. The program gets its path and arguments.
+  and games start their other programs. The program gets its path and arguments, and may use memory from `$88000` on.
+- The path `rom0:OSDSYS` starts OpSystem.
 - The EE cannot reach the drive, so the loader restarts the IOP into a service that finds and reads files (`DiscService` in
   `src/iop/Disc.cds`). Requests and answers travel over the SIF's DMA channels. Then the IOP starts again with its modules.
 - Games expect the IOP libraries for threads, files, SIF and CD/DVD to be running already. The ROM has its own.
   When the disc has an update image (`IOPRP*.IMG` or `DNAS*.IMG`), modules from the first one take their place at run time.
   The ROM file holds no Sony modules.
 - `src/reset/IopConf.txt` gives the modules and their order. Each comes from the image, or else from ROM if it is there.
-- When a game restarts the IOP (`rom0:UDNL cdrom0:\...\IOPRP300.IMG;1`), the IOP kernel starts again with that image.
+- When a game restarts the IOP (`rom0:UDNL cdrom0:\...\IOPRP300.IMG;1`), the IOP kernel starts again with that image. An image that is
+  not on the disc is reported, and another update image of the disc is used if there is one. `rom0:UDNL` alone, or an empty command, starts the
+  modules in the ROM. A list in the ROM can stand in the place of an image: `rom0:UDNL rom0:EELOADCNF` starts the console's usual modules.
 - `Exit()` leads back to OpSystem, with the modules from ROM on the IOP. So does a program that cannot be loaded.
 
 ## Extended system calls
@@ -136,24 +141,30 @@ requests for the drive, with the structure layout of its first versions.
 stays when an adaptor is there. Programs load it when they need it.
 
 `IOMAN` has 32 files and 16 devices; files 0 and 1 are the serial port. `MODLOAD` does its work on one thread, so modules
-load one after the other. `LOADFILE` and `FILEIO` answer the common EE library, for programs that bring no
+load one after the other, from any device or from memory. A module that needs a library nobody has is refused with -200, and a library that
+is there already is not registered again. `LOADFILE` and `FILEIO` answer the common EE library, for programs that bring no
 modules. Games with a newer library bring the two modules that belong to it: they talk to `FILEIO` in another way, and stop when
 `LOADFILE` does not have exactly their version. Ours cannot stand in for those.
 
 - What a program writes to `tty` appears on the serial port.
 - `LOADFILE` answers for a program file that is cut off. It does not answer the question for its version.
 
-Programs load `SIO2MAN`, `PADMAN`, `MCMAN` and `MCSERV` themselves when they need them, for example `rom0:SIO2MAN`. They do not
-start with the console.
+Programs load `SIO2MAN`, `PADMAN`, `MCMAN` and `MCSERV` themselves when they need them, for example `rom0:SIO2MAN`, or
+`XSIO2MAN`, `XMTAPMAN`, `XPADMAN`, `XMCMAN` and `XMCSERV` in their place. They do not start with the console.
 
 - `SIO2MAN` lets one thread at a time use the port, through its registers or by DMA.
 - `PADMAN` reads controllers in ports 1 and 2 in every vertical blank and sends their state to the EE. It speaks the protocol
   that the EE library uses with a module in ROM: analog mode, pressures and motors, but no multitap.
+- `XSIO2MAN` (library sio2man 1.2) does what `SIO2MAN` does and chooses the slot of a multitap. `MCMAN` works with both.
+- `XMTAPMAN` (library mtapman) finds multitaps in ports 1 and 2, for controllers and for cards, and answers the EE library libmtap.
+- `XPADMAN` (library padman 1.2) reads up to eight controllers, four on each multitap, and speaks the newer protocol of the EE library.
 - `MCMAN` has the library mcman and the device `mc0:` and `mc1:`. It keeps six blocks of 8 KB in memory while it works on them, and writes
   them back at the end of each call, except for writes to an open file, which wait until it is closed or flushed. It repairs single wrong
   bits. Folders are made in the root only, three files can be open at once, and a deleted file can come back until
   something takes its place.
 - `MCSERV` answers both sets of function numbers that the EE library knows.
+- `XMCMAN` and `XMCSERV` do the same with the library mcman 2.3: up to eight cards, four in each port through a multitap. Programs on the IOP
+  can also check blocks, read clusters and change entries of folders. Files from `MCMAN` and `XMCMAN` are the same.
 
 Programs load `CLEARSPU` and `LIBSD` themselves too. `CLEARSPU` stops both cores of the sound processor, sets everything to 0,
 empties sound memory and leaves. `LIBSD` (library libsd 1.5) has the parameters, switches, addresses, notes, batches, transfers

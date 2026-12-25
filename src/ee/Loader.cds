@@ -224,11 +224,17 @@ fnc ExecPS2(EE a0, EE a1, EE a2, EE a3) \s0,s1          // entry, gp, argc, argv
         bne t2, zero, :ExecPS2.threads
         addiu t1, t1, $300
 
-    setreg t0, $b000f010                    // interrupt masks off, except the SIF queue
-    lw t1, $0(t0)
-    sw t1, $0(t0)
+    setreg t0, $b0001810                    // the old program's alarms stop
+    sw zero, $0(t0)
 
-    setreg t0, $b000e010
+    setreg t0, $b000f010                    // interrupt masks off, except the alarms' timer
+    lw t1, $0(t0)
+    xori t1, t1, $1000
+    sw t1, $0(t0)
+    addiu t1, zero, $1000
+    sw t1, -$10(t0)
+
+    setreg t0, $b000e010                    // and the SIF queue
     lw t1, $0(t0)
     setreg t2, $ffbf0000
     and t1, t1, t2
@@ -309,6 +315,8 @@ fnc StoreArgs(EE a0, EE a1)                             // argc, argv
 //------------------------------------------------------------------------------
 // LoadExecPS2(path, argc, argv): runs a program from ROM. Any other path starts the
 // loader (src/loader), which loads discs, with that path in front of the arguments.
+// "rom0:OSDSYS" is the console's own menu, which many programs go back to by this name:
+// that is OpSystem here. There is no file of that name, so nobody patches a wrong one.
 //------------------------------------------------------------------------------
 fnc LoadExecPS2(EE a0, EE a1, EE a2) \s0,s1,s2          // path, argc, argv
 {
@@ -319,6 +327,14 @@ fnc LoadExecPS2(EE a0, EE a1, EE a2) \s0,s1,s2          // path, argc, argv
     lwl t0, $3(a0)
     if (t0 == $306d6f72)                    // "rom0"
     {
+        lwr t0, $5(s0)
+        lwl t0, $8(s0)
+        if (t0 == $5344534f)                // "OSDS"
+        {
+            call ExecOsd(s1, s2)
+            return 0
+        }
+
         addiu a0, s0, 5
         call LoadRomElf(a0)
         if (v0 != zero)

@@ -178,6 +178,9 @@ RomDirectory:
     hexcode 0
     hexcode :IopConf.size
 
+    print "EELOADCNF"
+    hexcode :EeLoadCnf.size
+
     print "OPSYSTEM"
     hexcode :OpSystem.size
 
@@ -234,6 +237,16 @@ RomDirectory:
     hexcode 0
     hexcode :Padman.size
 
+    print "XSIO2MAN"
+    hexcode :Xsio2man.size
+
+    print "XMTAPMAN"
+    hexcode :Xmtapman.size
+
+    print "XPADMAN"
+    hexcode 0
+    hexcode :Xpadman.size
+
     print "MCMAN"
     hexcode 0
     hexcode :Mcman.size
@@ -241,6 +254,14 @@ RomDirectory:
     print "MCSERV"
     hexcode 0
     hexcode :Mcserv.size
+
+    print "XMCMAN"
+    hexcode 0
+    hexcode :Xmcman.size
+
+    print "XMCSERV"
+    hexcode 0
+    hexcode :Xmcserv.size
 
     print "SSBUSC"
     hexcode 0
@@ -331,6 +352,7 @@ address $bfc00c10
 resource %next EeKernel "ee/EeKernel.bin"
 resource %next IopKernel "iop/IopKernel.bin"
 resource %next IopConf "reset/IopConf.txt"
+resource %next EeLoadCnf "reset/IopConf.txt"  // for programs that restart the IOP: the same modules
 resource %next OpSystem "opsystem/OpSystem.elf"
 resource %next Loader "loader/Loader.elf"
 resource %next Timemani "modules/TIMEMANI.irx"
@@ -346,8 +368,13 @@ resource %next Loadfile "modules/LOADFILE.irx"
 resource %next Fileio "modules/FILEIO.irx"
 resource %next Sio2man "modules/SIO2MAN.irx"
 resource %next Padman "modules/PADMAN.irx"
+resource %next Xsio2man "modules/XSIO2MAN.irx"
+resource %next Xmtapman "modules/XMTAPMAN.irx"
+resource %next Xpadman "modules/XPADMAN.irx"
 resource %next Mcman "modules/MCMAN.irx"
 resource %next Mcserv "modules/MCSERV.irx"
+resource %next Xmcman "modules/XMCMAN.irx"
+resource %next Xmcserv "modules/XMCSERV.irx"
 resource %next Ssbusc "modules/SSBUSC.irx"
 resource %next Eesync "modules/EESYNC.irx"
 resource %next Libsd "modules/LIBSD.irx"

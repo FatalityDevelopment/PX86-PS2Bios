@@ -330,11 +330,6 @@ fnc LoadProgram(EE a0) \s0,s1,s2
     s0 = a0
     s2 = 0
     addiu a0, s0, :Load.Path
-    jal :IsIllegalDevice
-    nop
-
-    bne v0, zero, :LoadProgram.end
-    addiu a0, s0, :Load.Path
 
     jal :Open
     addiu a1, zero, 1
@@ -794,10 +789,6 @@ LoadModuleBuffer:
 LoadStartKelf:
     hexcode $03e00008
     hexcode $2400000b
-
-IsIllegalDevice:
-    hexcode $03e00008
-    hexcode $2400000f
 
 StopModule:
     hexcode $03e00008

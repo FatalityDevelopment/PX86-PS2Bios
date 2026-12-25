@@ -4,10 +4,11 @@
  After power on the IOP starts the modules from ROM. The EE cannot reach the drive,
  so to start a program from a disc the loader (src/loader) restarts the IOP with the
  command "rom0:DISC": the kernel stays in DiscService then, where the loader has it
- find and read files. The loader ends that with "rom0:UDNL": the IOP starts again,
- this time with the modules of the game's own update image, and leaves the drive to
- them. A game restarts the IOP the same way, naming the image it wants. "rom0:BOOT"
- starts the modules from ROM, as after power on.
+ find and read files. The loader ends that with "rom0:UDNL cdrom0:": the IOP starts
+ again, this time with the modules of the game's own update image, and leaves the drive
+ to them. A program restarts the IOP the same way, naming the image it wants or a list
+ of modules in ROM. "rom0:UDNL" alone, no text and "rom0:BOOT" start the modules from
+ ROM, as after power on.
 
  Work memory (V.Disc, $8600 bytes):
    $0000  sectors as the drive sends them, 16 at most
@@ -526,91 +527,167 @@ fnc SearchDisc(EE a0) \s0,s1,s2,s3                      // name
 //==============================================================================
 
 //------------------------------------------------------------------------------
-// Loads the image the restart command names. Without one (at the start of a game)
-// any image on the disc will do. Returns its address, or 0.
+// Follows the restart command. Its first word says what to do; each word after it is
+//   cdrom0:path   an image on the disc. If it is not there, any image will do
+//   cdrom0:       any image on the disc, or none
+//   rom0:NAME     a file in ROM that lists the modules, in the place of IOPCONF
+// Nothing else can be read here: it is reported, and the modules come from ROM.
+// Returns the address of the image, or 0.
 //------------------------------------------------------------------------------
-fnc LoadImage(void) \s0,s1
+fnc LoadImage(void) \s0,s1,s2
 {
-    setreg s0, :V.Command
-    lbu t0, $0(s0)
-    if (t0 == zero)                         // after power on
-    {
-        return 0
-    }
-
-    lw t0, $4(s0)
-    if (t0 == $4f4f423a)                    // "rom0:BOOT"
-    {
-        return 0
-    }
-
-    LoadImage.word:                         // "rom0:UDNL image": go to the second word
-        lbu t0, $0(s0)
-        beq t0, zero, :LoadImage.any
-        addiu s0, s0, 1
-
-        addiu t1, zero, 32
-        bne t0, t1, :LoadImage.word
-        nop
-
-    lwr t0, $0(s0)
-    lwl t0, $3(s0)
-    if (t0 != $6f726463)                    // "cdro"
-    {
-        goto :LoadImage.any
-    }
-
-    call FindDiscFile(s0)
-    bne v0, zero, :LoadImage.read
+    s1 = 0                                  // image
+    call NextWord(:V.Command)
+    beq v0, zero, :LoadImage.end
     nop
 
-    call Print(:Text.NoImage)
+    LoadImage.word:
+        s2 = v0                             // the word after this one
+        call NextWord(s2)
+        beq v0, zero, :LoadImage.end
+        addu s0, v0, zero                   // where that one ends
+
+        lbu t0, $0(s2)
+        beq t0, zero, :LoadImage.next       // two spaces
+        nop
+
+        lwr t0, $0(s2)
+        lwl t0, $3(s2)
+        if (t0 == $6f726463)                // "cdro"
+        {
+            call FindImage(s2)
+            if (v0 != zero)
+            {
+                call ReadImage(v0, v1)
+                s1 = v0
+            }
+
+            goto :LoadImage.next
+        }
+
+        if (t0 == $306d6f72)                // "rom0"
+        {
+            addiu a0, s2, 5
+            call FindRomFile(a0)
+            if (v0 != zero)
+            {
+                sw v0, :V.List(zero)
+                sw v1, :V.ListSize(zero)
+                goto :LoadImage.next
+            }
+        }
+
+        call NoFile(s2)
+
+    LoadImage.next:
+        beq zero, zero, :LoadImage.word
+        addu v0, s0, zero
+
+    LoadImage.end:
+        return s1
+}
+
+
+//------------------------------------------------------------------------------
+// Cuts the text at a0 after its first word. Returns what follows, or 0 if a0 is at
+// the end of the command.
+//------------------------------------------------------------------------------
+fnc NextWord(EE a0)
+{
+    lbu t0, $0(a0)
+    beq t0, zero, :NextWord.end
+    addu v0, zero, zero
+
+    addiu t1, zero, 32
+
+    NextWord.char:
+        lbu t0, $0(a0)
+        beq t0, zero, :NextWord.end
+        addu v0, a0, zero
+
+        bne t0, t1, :NextWord.char
+        addiu a0, a0, 1
+
+        sb zero, -$1(a0)
+        addu v0, a0, zero
+
+    NextWord.end:
+        nop
+}
+
+
+//------------------------------------------------------------------------------
+fnc NoFile(EE a0) \s0                                   // path
+{
+    s0 = a0
+    call Print(:Text.NoFile)
     call Print(s0)
     call Print(:Text.Newline)
+}
 
-    LoadImage.any:
-        call SearchDisc(:Text.Image1)
-        bne v0, zero, :LoadImage.read
+
+//------------------------------------------------------------------------------
+// First sector of the image, and its size in v1; or 0
+//------------------------------------------------------------------------------
+fnc FindImage(EE a0) \s0                                // "cdrom0:" with or without a path
+{
+    s0 = a0
+    call FindDiscFile(s0)
+    bne v0, zero, :FindImage.end
+    lbu t0, $7(s0)
+
+    if (t0 != zero)
+    {
+        call NoFile(s0)
+    }
+
+    call SearchDisc(:Text.Image1)
+    bne v0, zero, :FindImage.end
+    nop
+
+    call SearchDisc(:Text.Image2)
+    bne v0, zero, :FindImage.end
+    nop
+
+    call SearchDisc(:Text.Image3)
+
+    FindImage.end:
         nop
+}
 
-        call SearchDisc(:Text.Image2)
-        bne v0, zero, :LoadImage.read
-        nop
 
-        call SearchDisc(:Text.Image3)
-        bne v0, zero, :LoadImage.read
-        nop
-
+//------------------------------------------------------------------------------
+// Address of the image in memory, or 0
+//------------------------------------------------------------------------------
+fnc ReadImage(EE a0, EE a1) \s0,s1                      // first sector, size
+{
+    s0 = a0
+    addiu s1, a1, 2047
+    srl s1, s1, 11
+    sll a1, s1, 11
+    call AllocMemory(1, a1, 0)
+    if (v0 == zero)
+    {
         return 0
+    }
 
-    LoadImage.read:
-        s0 = v0
-        addiu s1, v1, 2047
-        srl s1, s1, 11
-        sll a1, s1, 11
-        call AllocMemory(1, a1, 0)
-        if (v0 == zero)
-        {
-            return 0
-        }
+    a1 = s1
+    s1 = v0
+    call ReadDisc(s0, a1, s1)
+    lw t0, $0(s1)
+    if (t0 == $45534552)                    // "RESE": it starts with a ROM directory
+    {
+        return s1
+    }
 
-        a1 = s1
-        s1 = v0
-        call ReadDisc(s0, a1, s1)
-        lw t0, $0(s1)
-        if (t0 == $45534552)                // "RESE": it starts with a ROM directory
-        {
-            return s1
-        }
-
-        call FreeMemory(s1)
-        return 0
+    call FreeMemory(s1)
+    return 0
 }
 
 string Text.Image1 "IOPRP*"
 string Text.Image2 "DNAS2*"
 string Text.Image3 "DNAS3*"
-string Text.NoImage "IOP kernel: not on the disc: "
+string Text.NoFile "IOP kernel: not found: "
 
 
 //------------------------------------------------------------------------------

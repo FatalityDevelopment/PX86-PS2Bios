@@ -27,6 +27,10 @@ fnc InitSyscalls(void)
         addiu t2, t2, -1
         bne t2, zero, :InitSyscalls.next
         addiu t1, t1, 4
+
+    setreg t0, :RunAlarms
+    lui t1, $8001
+    sw t0, :K.AlarmHandler(t1)
 }
 
 

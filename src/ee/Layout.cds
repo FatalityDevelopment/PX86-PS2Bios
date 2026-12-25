@@ -92,6 +92,7 @@ define K.GsImr              $020
 define K.OsdConfig          $028
 define K.TimerHandler       $02c
 define K.OsdConfig2         $030
+define K.AlarmHandler       $034            // timer 3; SetSyscall reaches it as number Syscall.Alarms
 define K.Ready              $0c0
 define K.Queues             $100
 define K.IntcHeads          $600

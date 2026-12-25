@@ -33,10 +33,17 @@ fnc RegisterLibrary(EE a0) \s0,s1
         return -214
     }
 
+    s0 = a0
+    call FindLibrary(s0)
+    if (v0 != zero)
+    {
+        return -212                         // there is one with this name and version already
+    }
+
     lw t1, :V.Core(zero)
-    sw t1, $0(a0)
-    sw zero, $4(a0)
-    sw a0, :V.Core(zero)
+    sw t1, $0(s0)
+    sw zero, $4(s0)
+    sw s0, :V.Core(zero)
     lw s0, :V.Pending(zero)                 // retry the imports that wait for a library
     sw zero, :V.Pending(zero)
     while (s0 != zero)
@@ -51,7 +58,7 @@ fnc RegisterLibrary(EE a0) \s0,s1
 
 
 //------------------------------------------------------------------------------
-// Links an import table, or keeps it for later
+// Links an import table, or keeps it for later and returns 1
 //------------------------------------------------------------------------------
 fnc LinkOne(EE a0) \s0
 {
@@ -62,10 +69,11 @@ fnc LinkOne(EE a0) \s0
         lw t0, :V.Pending(zero)
         sw t0, $4(s0)
         sw s0, :V.Pending(zero)
-        return 0
+        return 1
     }
 
     call LinkTable(s0, v0)
+    return 0
 }
 
 
@@ -158,11 +166,14 @@ fnc QueryLibrary(EE a0)
 //==============================================================================
 
 //------------------------------------------------------------------------------
-// Connects every import table between a0 and a0 + a1. A stub whose library is missing just returns.
+// Connects every import table between a0 and a0 + a1. Returns -200 if a library is
+// missing: modload does not load the module then. While the IOP starts it stays, and the
+// library may still come; until then the stubs just return.
 //------------------------------------------------------------------------------
-fnc LinkLibraries(EE a0, EE a1) \s0,s1
+fnc LinkLibraries(EE a0, EE a1) \s0,s1,s2
 {
     s0 = a0
+    s2 = 0
     addu s1, a0, a1
     while (1)
     {
@@ -176,16 +187,30 @@ fnc LinkLibraries(EE a0, EE a1) \s0,s1
         if (t0 == $41e00000)
         {
             lw t0, $4(s0)
+            lw t1, $14(s0)
+            if (t1 != $03e00008)            // no functions: only a name for QueryLibrary
+            {
+                addiu t0, zero, 1
+            }
+
             if (t0 == zero)
             {
                 call LinkOne(s0)
+                lhu t0, $a(s0)              // mode 1: this module can do without
+                if (v0 != zero)
+                {
+                    if (t0 == zero)
+                    {
+                        addiu s2, zero, -200
+                    }
+                }
             }
         }
 
         addiu s0, s0, 4
     }
 
-    return 0
+    return s2
 }
 
 
@@ -752,11 +777,6 @@ fnc LoadModule(EE a0) \s0,s1,s2
     addiu s2, s1, -$30
     lw a1, :Mod.TextSize(s2)
     call LinkLibraries(s1, a1)
-    if (v0 != zero)
-    {
-        return v0
-    }
-
     call RegisterModule(s2)
     addu a0, zero, zero
     addu a1, zero, zero
@@ -796,16 +816,21 @@ fnc LoadModule(EE a0) \s0,s1,s2
 //==============================================================================
 
 //------------------------------------------------------------------------------
-// Loads the modules named in the ROM file IOPCONF, one a line; # starts a comment
-// line. A module comes from the image if it is there, else from ROM.
+// Loads the modules named in the ROM file IOPCONF, or in the one that the restart
+// command chose: one a line; # starts a comment line. A module comes from the image if it is there, else from ROM.
 //------------------------------------------------------------------------------
 fnc LoadModules(EE a0) \s0,s1,s2,s3                     // image or 0
 {
     s3 = a0
-    call FindRomFile(:Text.Conf)
+    lw v0, :V.List(zero)
+    lw v1, :V.ListSize(zero)
     if (v0 == zero)
     {
-        return 0
+        call FindRomFile(:Text.Conf)
+        if (v0 == zero)
+        {
+            return 0
+        }
     }
 
     s0 = v0

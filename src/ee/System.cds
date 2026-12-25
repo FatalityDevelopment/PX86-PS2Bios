@@ -560,26 +560,56 @@ fnc InterruptIop(EE a0)                                 // cause
 
 
 //------------------------------------------------------------------------------
+// Where a system call's function is kept. On a console the interrupt handlers follow
+// the table, and programs that bring their own alarms install the one of timer 3 as
+// number Syscall.Alarms. No other number past the table has an entry: 0.
+//------------------------------------------------------------------------------
+define Syscall.Alarms       $12c
+
+fnc SyscallEntry(EE a0)                                 // number
+{
+    lui t1, $8001
+    sltiu t0, a0, 256
+    if (t0 != zero)
+    {
+        sll t0, a0, 2
+        addu t0, t0, t1
+        addiu v0, t0, :K.Syscalls
+        return v0
+    }
+
+    addiu t0, zero, :Syscall.Alarms
+    if (a0 == t0)
+    {
+        addiu v0, t1, :K.AlarmHandler
+        return v0
+    }
+
+    return 0
+}
+
+
+//------------------------------------------------------------------------------
 // Installs a system call; the old one stays reachable through GetSyscall
 //------------------------------------------------------------------------------
 fnc SetSyscall(EE a0, EE a1)                            // number, func
 {
-    andi t0, a0, $ff
-    sll t0, t0, 2
-    lui t1, $8001
-    addu t0, t0, t1
-    sw a1, :K.Syscalls(t0)
+    call SyscallEntry(a0)
+    if (v0 != zero)
+    {
+        sw a1, $0(v0)
+    }
 }
 
 
 //------------------------------------------------------------------------------
 fnc GetSyscall(EE a0)                                   // number
 {
-    andi t0, a0, $ff
-    sll t0, t0, 2
-    lui t1, $8001
-    addu t0, t0, t1
-    lw v0, :K.Syscalls(t0)
+    call SyscallEntry(a0)
+    if (v0 != zero)
+    {
+        lw v0, $0(v0)
+    }
 }
 
 

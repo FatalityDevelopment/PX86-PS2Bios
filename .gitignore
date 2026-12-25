@@ -1,4 +1,6 @@
-build/
+# Of what the build makes, only the release belongs here
+/build/*
+!/build/release/
 bin/
 obj/
 test/

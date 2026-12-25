@@ -794,10 +794,10 @@ Room.Background:                            // on the screen: left, top, width, 
     hexfloat 512
 
 Room.Logo:
-    hexfloat 136.5625
-    hexfloat 12.8125
-    hexfloat 384
-    hexfloat 89.6875
+    hexfloat 112
+    hexfloat 8
+    hexfloat 416
+    hexfloat 97
     hexfloat 0
     hexfloat 0
     hexfloat 512

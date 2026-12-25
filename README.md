@@ -18,6 +18,12 @@ It needs [AsmBuilder](https://github.com/mbacker80/AsmBuilder), in a folder besi
 The program that runs after boot is the [browser](src/opsystem/README.md): the menus for discs, memory cards, files, network
 and settings. Its source is in `src/opsystem`. `build.ps1 -OpSystem folder` takes another copy.
 
+| | |
+| --- | --- |
+| ![The main menu](src/opsystem/screenshots/menu.png) | ![Memory Card](src/opsystem/screenshots/memory-card.png) |
+| ![Files & Storage](src/opsystem/screenshots/files-and-storage.png) | ![Host Directory](src/opsystem/screenshots/host-directory.png) |
+| ![Net Config](src/opsystem/screenshots/net-config.png) | ![System Settings](src/opsystem/screenshots/system-settings.png) |
+
 The build compiles it and compresses it with `AsmBuilder -pack`, so the ROM holds an executable that unpacks itself.
 
 ## Boot sequence

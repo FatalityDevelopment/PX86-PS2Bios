@@ -5,7 +5,7 @@
 param([ValidateSet('Debug', 'Release')][string]$Configuration = 'Debug', [string]$Compiler = '')
 $ErrorActionPreference = 'Stop'
 $src = Join-Path $PSScriptRoot 'src'; $out = Join-Path $PSScriptRoot "build\$($Configuration.ToLower())"
-if (!$Compiler) { $Compiler = Join-Path $PSScriptRoot '..\CodeDesigner3.2a\bin\Release\net10.0\CD3_Compile.exe' }
+if (!$Compiler) { $Compiler = Join-Path $PSScriptRoot '..\..\..\CodeDesigner3.2a\bin\Release\net10.0\CD3_Compile.exe' }
 $Compiler = (Resolve-Path $Compiler).Path
 New-Item -ItemType Directory -Force $out | Out-Null
 
@@ -23,7 +23,7 @@ $iop = Join-Path $PSScriptRoot 'build\iop'
 New-Item -ItemType Directory -Force $iop | Out-Null
 & $Compiler -q -strict -iop -o "$iop\Starter.bin" "$src\iop\Starter.cds"
 if ($LASTEXITCODE) { throw 'Starter did not compile' }
-& "$PSScriptRoot\module.ps1" -Source "$src\iop\SoundChip.cds" -Out "$iop\SoundChip.irx" -Compiler $Compiler
+& "$PSScriptRoot\..\..\module.ps1" -Source "$src\iop\SoundChip.cds" -Out "$iop\SoundChip.irx" -Compiler $Compiler
 
 Push-Location (Join-Path $PSScriptRoot 'assets\bin')   # the resource paths in Assets.cds start here
 try {

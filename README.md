@@ -6,7 +6,7 @@ An original PS2 boot ROM (ROM0) for PX86, written in CodeDesigner 3 source (`.cd
     powershell -File build.ps1 -Configuration Release   # build\release: the ROM, nothing else
     powershell -File build.ps1 -Publish                 # a release build, copied to release\
 
-The ROM is `px86_ps2bios.bin` (4 MB). `build` stays out of the repository; `release` holds the official ROM and is in it.
+The ROM is `px86_ps2bios.bin` (4 MB). Of `build`, only `build\release` with the ROM is in the repository.
 Debug and release hold the same ROM. In `build\debug`, the folders `ee`, `iop`, `modules`, `opsystem`, `loader` and `reset`
 have what was compiled from the folders of the same name in `src`, with label maps. `rom_contents.txt` lists each file in the ROM with its address,
 size and source.
@@ -15,15 +15,8 @@ It needs `CD3_Compile.exe` from [CodeDesigner3.2a](https://github.com/mbacker80/
 
 ## OpSystem
 
-The program that runs after boot is [PX86-PS2BiosBrowser](https://github.com/FatalityDevelopment/PX86-PS2BiosBrowser), a repository of
-its own. It is linked as the submodule `src/opsystem`: this repository records which version of it belongs to the ROM.
-
-    git clone --recurse-submodules <this repository>    # both at once
-    git submodule update --init                         # the recorded version, after a clone without it or a pull
-    git submodule update --remote                       # the newest version; commit src/opsystem to record it
-
-If the folder `PX86-PS2BiosBrowser` is next to this repository, every build takes OpSystem from there, as it is at that moment.
-Without it the build takes `src/opsystem`. `build.ps1 -OpSystem folder` takes another copy.
+The program that runs after boot is the [browser](src/opsystem/README.md): the menus for discs, memory cards, files, network
+and settings. Its source is in `src/opsystem`. `build.ps1 -OpSystem folder` takes another copy.
 
 The build compiles it and compresses it with `CD3_Compile -pack`, so the ROM holds an executable that unpacks itself.
 
@@ -43,7 +36,7 @@ ROM file names have at most 9 characters, so `OpSystem.elf` is stored as `OSDSYS
 | `src/ee` | EE kernel: threads, semaphores, interrupts, alarms, SIF, TLB, program loading, unpacking |
 | `src/iop` | IOP kernel: sysmem, loadcore, intrman, dmacman, heaplib, vblank, secrman, excepman; NVM setup |
 | `src/modules` | IOP modules in ROM: `TIMEMANI` (hardware timers), `SYSCLIB` (memory, text, numbers, printf), `THREADMAN` (threads), `STDIO`, `SIFMAN` (transfers to the EE), `SIFCMD` (commands and remote calls), `IOMAN` (files and devices), `MODLOAD` (loads modules), `ROMDRV` (device rom0), `LOADFILE` and `FILEIO` (modules, programs, files and IOP memory for the EE), `SIO2MAN` (the port of controllers and cards), `PADMAN` (controllers for the EE), `XSIO2MAN`, `XMTAPMAN` and `XPADMAN` (the port, multitaps and controllers for programs that use multitaps), `MCMAN` (memory cards), `MCSERV` (memory cards for the EE), `XMCMAN` and `XMCSERV` (the same with multitaps), `LIBSD` (the sound processor), `CLEARSPU` (silences it), `CDVDMAN` (the CD/DVD drive, devices cdrom and cdrom0), `CDVDFSV` (the drive for the EE), `DEV9` (the expansion bay), `ATAD` (the hard disk's commands), `HDD` (partitions, device hdd0), `PFS` (files on a partition, device pfs0), `FILEXIO` (all file calls for the EE), `SMAP` (the network adaptor), `PS2IP` (TCP/IP), `PS2IPS` (sockets for the EE), `USBD` (USB devices and hubs), `USBMASS` (USB sticks), `MASSFS` (files on them, device mass), `SSBUSC` (timing of the devices on the IOP's bus), `EESYNC` (tells the EE that the IOP has started) |
-| `src/opsystem` | the program that runs after boot, a submodule |
+| `src/opsystem` | the browser, the program that runs after boot |
 | `src/loader` | loads programs from a disc, and starts OpSystem again after them |
 
 ## Starting discs

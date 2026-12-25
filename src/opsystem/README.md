@@ -92,8 +92,7 @@ configurations, and sets up the console.
 
 ## Build
 
-It is written in CDS for the CodeDesigner 3.2a compiler, which is expected in `..\CodeDesigner3.2a`;
-`-Compiler path` takes another one.
+The build of the BIOS compiles the browser and puts it into the ROM. To build only the browser, run this in `src\opsystem`:
 
     .\build.ps1                          build\debug
     .\build.ps1 -Configuration Release   build\release
@@ -116,4 +115,4 @@ converted to `assets/bin` and embedded.
 
 ## License
 
-GNU General Public License, version 3: see `LICENSE`.
+GNU General Public License, version 3: see [LICENSE](../../LICENSE).

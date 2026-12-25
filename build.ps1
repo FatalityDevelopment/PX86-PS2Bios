@@ -4,9 +4,8 @@
 #   build.ps1 -Configuration Release   build\release: the ROM, nothing else
 #   build.ps1 -Publish                 a Release build, copied to release\, which is in the repository
 #
-# OpSystem is a repository of its own. Every build takes it from ..\PX86-PS2BiosBrowser as it is there now, and
-# builds it first. Without that folder it takes the submodule src\opsystem ("git submodule update --init" gets it).
-# -OpSystem folder takes another copy. It is compressed: the executable in the ROM unpacks itself.
+# Every build compiles OpSystem, the browser in src\opsystem, first. -OpSystem folder takes another copy.
+# It is compressed: the executable in the ROM unpacks itself.
 #
 # In build\debug the parts are in folders with the names of those in src that they come from, with their
 # label maps. rom_contents.txt lists each file in the ROM with its source.
@@ -18,11 +17,8 @@ if ($Publish) {
     $Configuration = 'Release'
 }
 $src = Join-Path $PSScriptRoot 'src'; $out = Join-Path $PSScriptRoot "build\$($Configuration.ToLower())"
-if (!$OpSystem) {
-    $OpSystem = Join-Path $PSScriptRoot '..\PX86-PS2BiosBrowser'
-    if (!(Test-Path "$OpSystem\build.ps1")) { $OpSystem = "$src\opsystem" }
-}
-if (!(Test-Path "$OpSystem\build.ps1")) { throw "OpSystem is not in $OpSystem. Get it with: git submodule update --init" }
+if (!$OpSystem) { $OpSystem = "$src\opsystem" }
+if (!(Test-Path "$OpSystem\build.ps1")) { throw "OpSystem is not in $OpSystem" }
 if (!$Compiler) { $Compiler = Join-Path $PSScriptRoot '..\CodeDesigner3.2a\bin\Release\net10.0\CD3_Compile.exe' }
 $OpSystem = (Resolve-Path $OpSystem).Path; $Compiler = (Resolve-Path $Compiler).Path
 "OpSystem from $OpSystem"
@@ -52,9 +48,9 @@ try {
         Mcman = 'McmanCommon'; Xmcman = 'McmanCommon'; Mcserv = 'McservCommon'; Xmcserv = 'McservCommon' }
     Build @('-o', 'ee\EeKernel.bin', '-base', '0x80000000', '-map', 'ee\EeKernel.map') 'ee' $ee
     Build @('-iop', '-o', 'iop\IopKernel.bin', '-base', '0', '-map', 'iop\IopKernel.map') 'iop' @(Get-Content "$src\iop\files.txt")
-    & "$OpSystem\build.ps1" -Compiler $Compiler | Out-Null
-    Copy-Item "$OpSystem\build\debug\OpSystem.map" 'opsystem'
-    & $Compiler -q -pack "$OpSystem\build\debug\OpSystem.elf" -elf 'opsystem\OpSystem.elf'
+    & "$OpSystem\build.ps1" -Configuration $Configuration -Compiler $Compiler | Out-Null
+    if ($Configuration -eq 'Debug') { Copy-Item "$OpSystem\build\debug\OpSystem.map" 'opsystem' }
+    & $Compiler -q -pack "$OpSystem\build\$Configuration\OpSystem.elf" -elf 'opsystem\OpSystem.elf'
     if ($LASTEXITCODE) { throw 'OpSystem was not compressed' }
     Build @('-elf', 'loader\Loader.elf', '-map', 'loader\Loader.map') 'loader' @('Loader')
     foreach ($module in $modules) { & "$PSScriptRoot\module.ps1" -Source @(@($module, $shared[$module]) | Where-Object { $_ } | ForEach-Object { "$src\modules\$_.cds" }) -Out "$parts\modules\$($module.ToUpper()).irx" -Compiler $Compiler }

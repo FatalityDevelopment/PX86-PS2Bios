@@ -25,12 +25,12 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: mbacker80/CodeDesigner3.2a
-          ref: 2934a587ec2fa6b70186a5733d75a3d574d81b16
-          path: CodeDesigner3.2a
+          repository: mbacker80/AsmBuilder
+          ref: 32561516afb10cfe9693812d9d2b402694b04a28
+          path: AsmBuilder
           persist-credentials: false
       - name: Build the compiler
-        run: dotnet build CodeDesigner3.2a\CodeDesigner3.2a.csproj -c Release -v q -nologo
+        run: dotnet build AsmBuilder\AsmBuilder.slnx -c Release -v q -nologo
       - name: Build the ROM
         run: bios\build.ps1 -Configuration Release
       - name: Compare with the files in the repository

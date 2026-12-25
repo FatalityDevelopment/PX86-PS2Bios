@@ -1,11 +1,12 @@
-# Compiles the browser into a standalone ELF with the CodeDesigner3.2a compiler.
+# Compiles the browser into a standalone ELF with AsmBuilder.
 #
 #   build.ps1                          build\debug: the program and its label map
 #   build.ps1 -Configuration Release   build\release: only the program
 param([ValidateSet('Debug', 'Release')][string]$Configuration = 'Debug', [string]$Compiler = '')
 $ErrorActionPreference = 'Stop'
 $src = Join-Path $PSScriptRoot 'src'; $out = Join-Path $PSScriptRoot "build\$($Configuration.ToLower())"
-if (!$Compiler) { $Compiler = Join-Path $PSScriptRoot '..\..\..\CodeDesigner3.2a\bin\Release\net10.0\CD3_Compile.exe' }
+if (!$Compiler) { $Compiler = Join-Path $PSScriptRoot '..\..\..\AsmBuilder\bin\Release\AsmBuilder.exe' }
+if (!(Test-Path $Compiler)) { throw "AsmBuilder is not at $Compiler. Name its place with -Compiler" }
 $Compiler = (Resolve-Path $Compiler).Path
 New-Item -ItemType Directory -Force $out | Out-Null
 

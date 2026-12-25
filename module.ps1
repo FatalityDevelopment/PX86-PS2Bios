@@ -8,7 +8,7 @@
 # Variables, all behind it is memory: the file only holds its size, and it is cleared when the module is loaded.
 param([Parameter(Mandatory)][string[]]$Source, [Parameter(Mandatory)][string]$Out, [string]$Compiler)
 $ErrorActionPreference = 'Stop'
-if (!$Compiler) { $Compiler = Join-Path $PSScriptRoot '..\CodeDesigner3.2a\bin\Release\net10.0\CD3_Compile.exe' }
+if (!$Compiler) { $Compiler = Join-Path $PSScriptRoot '..\AsmBuilder\bin\Release\AsmBuilder.exe' }
 $one = 0x00110000; $two = 0x00244000                # low halves differ by $4000: no carry below 32 KB
 $temp = [IO.Path]::ChangeExtension($Out, $null).TrimEnd('.')
 

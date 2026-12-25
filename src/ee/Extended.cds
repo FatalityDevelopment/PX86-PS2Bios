@@ -26,7 +26,7 @@ ExtendedTable:
 //==============================================================================
 
 //------------------------------------------------------------------------------
-// Unpacks a program or a file that CD3_Compile packed.
+// Unpacks a program or a file that AsmBuilder packed.
 //   blob     the packed data, or 0: it follows the info
 //   info     what is in it, see below
 //   address  0, or where the first section goes instead of its own address
@@ -166,7 +166,7 @@ fnc Unpack(EE a0, EE a1, EE a2) \s0,s1,s2,s3,s4,s5      // blob, info, address
 
 //------------------------------------------------------------------------------
 // LoadExecPS2 for a file that starts with the info and has the blob behind it, as
-// CD3_Compile -pack game.elf -o game.pak writes it. The program gets the path as its
+// AsmBuilder -pack game.elf -o game.pak writes it. The program gets the path as its
 // first argument, then those given here. From the ROM it is unpacked right here;
 // any other path goes to the loader, which reads the disc.
 //

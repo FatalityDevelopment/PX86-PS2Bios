@@ -1,4 +1,4 @@
-# Compiles the sources into the 4 MB boot ROM with the CodeDesigner3.2a compiler.
+# Compiles the sources into the 4 MB boot ROM with AsmBuilder.
 #
 #   build.ps1                          build\debug: the ROM, and what it is made of
 #   build.ps1 -Configuration Release   build\release: the ROM, nothing else
@@ -19,7 +19,8 @@ if ($Publish) {
 $src = Join-Path $PSScriptRoot 'src'; $out = Join-Path $PSScriptRoot "build\$($Configuration.ToLower())"
 if (!$OpSystem) { $OpSystem = "$src\opsystem" }
 if (!(Test-Path "$OpSystem\build.ps1")) { throw "OpSystem is not in $OpSystem" }
-if (!$Compiler) { $Compiler = Join-Path $PSScriptRoot '..\CodeDesigner3.2a\bin\Release\net10.0\CD3_Compile.exe' }
+if (!$Compiler) { $Compiler = Join-Path $PSScriptRoot '..\AsmBuilder\bin\Release\AsmBuilder.exe' }
+if (!(Test-Path $Compiler)) { throw "AsmBuilder is not at $Compiler. Name its place with -Compiler" }
 $OpSystem = (Resolve-Path $OpSystem).Path; $Compiler = (Resolve-Path $Compiler).Path
 "OpSystem from $OpSystem"
 

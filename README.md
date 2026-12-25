@@ -1,6 +1,6 @@
 # PX86-PS2Bios
 
-An original PS2 boot ROM (ROM0) for PX86, written in CodeDesigner 3 source (`.cds`).
+An original PS2 boot ROM (ROM0) for PX86, written in CodeDesigner source (`.cds`).
 
     powershell -File build.ps1                          # build\debug: the ROM and its parts
     powershell -File build.ps1 -Configuration Release   # build\release: the ROM, nothing else
@@ -11,14 +11,14 @@ Debug and release hold the same ROM. In `build\debug`, the folders `ee`, `iop`, 
 have what was compiled from the folders of the same name in `src`, with label maps. `rom_contents.txt` lists each file in the ROM with its address,
 size and source.
 
-It needs `CD3_Compile.exe` from [CodeDesigner3.2a](https://github.com/mbacker80/CodeDesigner3.2a): give its location with `-Compiler path`.
+It needs [AsmBuilder](https://github.com/mbacker80/AsmBuilder), in a folder beside this one or named with `-Compiler path`.
 
 ## OpSystem
 
 The program that runs after boot is the [browser](src/opsystem/README.md): the menus for discs, memory cards, files, network
 and settings. Its source is in `src/opsystem`. `build.ps1 -OpSystem folder` takes another copy.
 
-The build compiles it and compresses it with `CD3_Compile -pack`, so the ROM holds an executable that unpacks itself.
+The build compiles it and compresses it with `AsmBuilder -pack`, so the ROM holds an executable that unpacks itself.
 
 ## Boot sequence
 
@@ -77,7 +77,7 @@ interrupts on, so other threads and handlers go on meanwhile. It needs 11 KB of 
 can use it too, with `-$100`. An executable that the compiler packed makes this call itself when it starts;
 `LoadExecPS2` loads it like any other.
 
-`UnpackExecPS2` takes a program packed into one file with `CD3_Compile -pack game.elf -o game.pak`. The description is at the start of
+`UnpackExecPS2` takes a program packed into one file with `AsmBuilder -pack game.elf -o game.pak`. The description is at the start of
 that file: the marker `CDZ1`, the entry point, and where each section goes. The compressed data follows. The file has no code of
 its own, and the program can use all memory from `$00100000` on.
 

@@ -4,7 +4,8 @@
 # every word that differs holds an address, and how it differs says which kind. Those words go into
 # the relocation table, and the file holds them as if the module started at 0.
 #
-# The source must define Start (entry) and ModuleId (address of the name, version).
+# The source must define Start (entry) and ModuleId (address of the name, version). If it has the label
+# Variables, all behind it is memory: the file only holds its size, and it is cleared when the module is loaded.
 param([Parameter(Mandatory)][string[]]$Source, [Parameter(Mandatory)][string]$Out, [string]$Compiler)
 $ErrorActionPreference = 'Stop'
 if (!$Compiler) { $Compiler = Join-Path $PSScriptRoot '..\CodeDesigner3.2a\bin\Release\net10.0\CD3_Compile.exe' }
@@ -48,6 +49,14 @@ $text = New-Object 'byte[]' ($a.Length * 4); [Buffer]::BlockCopy($a, 0, $text, 0
 $at = $a[$labels['ModuleId'] / 4]; $end = $at; while ($text[$end]) { $end++ }
 $title = [Text.Encoding]::ASCII.GetString($text, $at, $end - $at)
 
+# Memory behind the label Variables
+$bss = 0
+if ($null -ne $labels['Variables']) {
+    $bss = $text.Length - $labels['Variables']
+    for ($i = $labels['Variables']; $i -lt $text.Length; $i++) { if ($text[$i]) { throw "$Out has a value behind Variables" } }
+    $text = $text[0..($labels['Variables'] - 1)]
+}
+
 $stream = New-Object IO.MemoryStream; $w = New-Object IO.BinaryWriter $stream
 function Words { foreach ($v in $args) { $w.Write([uint32]$v) } }
 function Halves { foreach ($v in $args) { $w.Write([uint16]$v) } }
@@ -58,12 +67,12 @@ Halves 0xff80 8                                     # relocatable IOP module, MI
 Words 1 $labels['Start'] 0x34 $sectionsAt 1
 Halves 0x34 0x20 2 0x28 4 0
 Words 0x70000080 0x74 0 0 $info 0 4 4               # segment 0: module information
-Words 1 $textAt 0 0 $text.Length $text.Length 7 16  # segment 1: the module
-Words $labels['ModuleId'] $labels['Start'] 0 $text.Length 0 0
+Words 1 $textAt 0 0 $text.Length ($text.Length + $bss) 7 16   # segment 1: the module
+Words $labels['ModuleId'] $labels['Start'] 0 $text.Length 0 $bss
 Halves $a[$labels['ModuleId'] / 4 + 1]
 $w.Write([Text.Encoding]::ASCII.GetBytes($title + "`0"))
 while ($stream.Length -lt $textAt) { $w.Write([byte]0) }
-$w.Write($text)
+$w.Write([byte[]]$text)
 foreach ($v in $relocations) { $w.Write($v) }
 Words 0 0 0 0 0 0 0 0 0 0
 Words 0 0x70000080 0 0 0x74 $info 0 0 4 0           # .iopmod

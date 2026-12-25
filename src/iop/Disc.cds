@@ -530,7 +530,7 @@ fnc SearchDisc(EE a0) \s0,s1,s2,s3                      // name
 // Follows the restart command. Its first word says what to do; each word after it is
 //   cdrom0:path   an image on the disc. If it is not there, any image will do
 //   cdrom0:       any image on the disc, or none
-//   rom0:NAME     a file in ROM that lists the modules, in the place of IOPCONF
+//   rom0:NAME     a file in ROM that lists the modules, in the place of IOPBTCONF
 // Nothing else can be read here: it is reported, and the modules come from ROM.
 // Returns the address of the image, or 0.
 //------------------------------------------------------------------------------
@@ -691,7 +691,7 @@ string Text.NoFile "IOP kernel: not found: "
 
 
 //------------------------------------------------------------------------------
-// Loads the modules IOPCONF names, from the image or else from ROM
+// Loads the modules IOPBTCONF names, from the image or else from ROM
 //------------------------------------------------------------------------------
 fnc BootModules(void) \s0
 {

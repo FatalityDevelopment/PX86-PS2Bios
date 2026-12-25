@@ -12,7 +12,6 @@
  belongs to the IOP, so all reading goes through the disc service of the IOP kernel (src/iop/Disc.cds).
  ******************************************************************************/
 
-define Sys.LoadExecPS2      $06
 define Sys.ExecPS2          $07
 define Sys.SetupThread      $3c
 define Sys.SetOsdConfig     $4a
@@ -23,6 +22,7 @@ define Sys.SifSetDChain     $78
 define Sys.SifSetReg        $79
 define Sys.SifGetReg        $7a
 define Sys.Unpack           $100
+define Sys.ExecRom          $102
 
 define Req.Lsn              $60             // the request, as in src/iop/Disc.cds
 define Req.Count            $64
@@ -95,7 +95,7 @@ fnc Main(void) \s0,s1
     lw t1, $0(t0)
     addiu s1, t1, -1                        // OpSystem gets the arguments behind its path
     lw t2, $4(s0)
-    if (t2 != $53504f3a)                    // "rom0:OPSYSTEM"
+    if (t2 != $44534f3a)                    // "rom0:OSDSYS"
     {
         call Print(:Text.NoProgram)
         call Print(s0)
@@ -109,14 +109,14 @@ fnc Main(void) \s0,s1
     daddu a1, s1, zero
     setreg a2, :Args
     addiu a2, a2, 8
-    addiu v1, zero, :Sys.LoadExecPS2
+    addiu v1, zero, :Sys.ExecRom
     syscall
 }
 
 string Text.NoProgram "Loader: cannot load "
 string Text.Starting "Loader: starting "
 string Text.Newline "\n"
-string Text.OpSystem "rom0:OPSYSTEM"
+string Text.OpSystem "rom0:OSDSYS"
 
 
 //------------------------------------------------------------------------------

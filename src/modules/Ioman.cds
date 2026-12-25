@@ -6,7 +6,8 @@ ModuleId:
     hexcode :ModuleId.name
     hexcode $00000104
 
-string ModuleId.name "IO_manager"
+ModuleId.name:                              // texts stay in place here: nothing may follow Variables
+    print "IO/File_Manager"
 
 
 //==============================================================================
@@ -44,7 +45,8 @@ fnc StdioInit(void)
     return 0
 }
 
-string Text.Tty "tty00:"
+Text.Tty:
+    print "tty00:"
 
 
 //------------------------------------------------------------------------------
@@ -889,8 +891,10 @@ Tty:                                        // name, type, version, description,
     hexcode :Tty.text
     hexcode :Tty.functions
 
-string Tty.name "tty"
-string Tty.text "serial port"
+Tty.name:
+    print "tty"
+Tty.text:
+    print "serial port"
 
 Tty.functions:
     hexcode :Nothing                        // init
@@ -931,18 +935,6 @@ TtyWrite:                                   // file, text, size
 
 
 //==============================================================================
-// Memory
-//==============================================================================
-
-memalign 16
-Files:                                      // 32
-    addradd 508
-
-Devices:                                    // 32
-    addradd 124
-
-
-//==============================================================================
 // Imports: magic, link, version, name, then a stub for each function
 //==============================================================================
 
@@ -976,4 +968,21 @@ CpuResume:
     hexcode $03e00008
     hexcode $24000012
     hexcode 0
+    hexcode 0
+
+
+//==============================================================================
+// Memory. File managers that programs bring along find this module by its name and
+// take the devices from here, 12 bytes behind the start.
+//==============================================================================
+
+memalign 16
+Variables:                                  // from here on nothing is stored, see module.ps1
+    addradd 8
+
+Devices:                                    // 32
+    addradd 124
+
+Files:                                      // 32
+    addradd 504
     hexcode 0

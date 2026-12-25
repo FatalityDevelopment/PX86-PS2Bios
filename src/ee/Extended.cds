@@ -5,6 +5,7 @@
 
    $100  Unpack(blob, info, address)
    $101  UnpackExecPS2(path, argc, argv)
+   $102  ExecRom(path, argc, argv)
  ******************************************************************************/
 
 
@@ -12,11 +13,12 @@
 // Table
 //==============================================================================
 
-define Extended.End         $102            // the first number that is not used
+define Extended.End         $103            // the first number that is not used
 
 ExtendedTable:
     hexcode :EnterUnpack                    // $100
     hexcode :UnpackExecPS2                  // $101
+    hexcode :ExecRom                        // $102, see Loader.cds
 
 
 //==============================================================================

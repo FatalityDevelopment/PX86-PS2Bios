@@ -168,20 +168,21 @@ RomDirectory:
     hexcode 0
     hexcode $00000010
 
-    print "EEKERNEL"
+    print "KERNEL"
+    hexcode 0
     hexcode :EeKernel.size
 
     print "IOPKERNEL"
     hexcode :IopKernel.size
 
-    print "IOPCONF"
-    hexcode 0
+    print "IOPBTCONF"
     hexcode :IopConf.size
 
     print "EELOADCNF"
     hexcode :EeLoadCnf.size
 
-    print "OPSYSTEM"
+    print "OSDSYS"
+    hexcode 0
     hexcode :OpSystem.size
 
     print "LOADER"

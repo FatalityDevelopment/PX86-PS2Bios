@@ -70,7 +70,7 @@ finally {
 $bytes = [IO.File]::ReadAllBytes("$out\$Rom"); $place = 0
 function Commas([long]$Number) { $Number.ToString('N0', [Globalization.CultureInfo]::InvariantCulture) }
 $from = @{ EELOADCNF = 'src\reset\IopConf.txt'; RESET = 'src\reset\Reset.cds'; ROMDIR = 'src\reset\Reset.cds'; ROMVER = 'src\reset\Reset.cds'
-    EEKERNEL = 'src\ee\*.cds'; IOPKERNEL = 'src\iop\*.cds'; IOPCONF = 'src\reset\IopConf.txt'; OPSYSTEM = 'src\opsystem, compressed'; LOADER = 'src\loader\Loader.cds' }
+    KERNEL = 'src\ee\*.cds'; IOPKERNEL = 'src\iop\*.cds'; IOPBTCONF = 'src\reset\IopConf.txt'; OSDSYS = 'src\opsystem, compressed'; LOADER = 'src\loader\Loader.cds' }
 foreach ($module in $modules) { $from[$module.ToUpper()] = "src\modules\$module.cds" + $(if ($shared[$module]) { ", $($shared[$module]).cds" }) }
 $contents = for ($at = 0x800; $bytes[$at]; $at += 16) {
     $name = [Text.Encoding]::ASCII.GetString($bytes, $at, 10).TrimEnd([char]0); $size = [BitConverter]::ToInt32($bytes, $at + 12)

@@ -438,8 +438,6 @@ fnc RegisterModule(EE a0)
 
     sw zero, $0(a0)
     sw a0, $0(t0)
-    lw t0, :V.ModuleList(zero)
-    sw t0, :Module.loadcore(zero)
 }
 
 
@@ -465,8 +463,6 @@ fnc ReleaseModule(EE a0)
 
     lw t1, $0(a0)
     sw t1, $0(t0)
-    lw t0, :V.ModuleList(zero)
-    sw t0, :Module.loadcore(zero)
     lw t0, :V.ModuleCount(zero)
     addiu t0, t0, -1
     sw t0, :V.ModuleCount(zero)
@@ -735,7 +731,7 @@ fnc Relocate(EE a0, EE a1, EE a2)
                 sw t2, $0(t0)
             }
         }
-        else
+        else if (t1 != 7)                   // 7: distance from gp, which moves along
         {
             return -201
         }
@@ -816,7 +812,7 @@ fnc LoadModule(EE a0) \s0,s1,s2
 //==============================================================================
 
 //------------------------------------------------------------------------------
-// Loads the modules named in the ROM file IOPCONF, or in the one that the restart
+// Loads the modules named in the ROM file IOPBTCONF, or in the one that the restart
 // command chose: one a line; # starts a comment line. A module comes from the image if it is there, else from ROM.
 //------------------------------------------------------------------------------
 fnc LoadModules(EE a0) \s0,s1,s2,s3                     // image or 0
@@ -915,7 +911,7 @@ fnc LoadModules(EE a0) \s0,s1,s2,s3                     // image or 0
     }
 }
 
-string Text.Conf "IOPCONF"
+string Text.Conf "IOPBTCONF"
 string Text.NoModule "IOP kernel: cannot load "
 
 

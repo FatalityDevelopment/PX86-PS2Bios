@@ -157,7 +157,7 @@ Module.sysmem:                              // module record
     hexcode :Module.loadcore
     hexcode :Text.sysmem
     hexcode $00030103                       // version 1.3, stays
-    hexcode 0                               // no number: the kernel is not in the module list
+    hexcode 1                               // number: searches through the records end at 0
     hexcode :KernelStart
     hexcode 0
     hexcode $400                            // text: the kernel up to here
@@ -231,7 +231,7 @@ Module.loadcore:                            // module record; the loaded modules
     hexcode 0
     hexcode :Text.loadcore
     hexcode $00030103                       // version 1.3, stays
-    hexcode 0                               // no number: the kernel is not in the module list
+    hexcode 2                               // number; loaded modules go on from here
     hexcode :KernelStart
     hexcode 0
     hexcode $800                            // text: up to the end of the tables
@@ -245,9 +245,9 @@ hexcode 0
 hexcode 0
 hexcode 0
 hexcode 0
-hexcode 0
-hexcode 0
-hexcode 0
+hexcode :Module.sysmem                      // V.ModuleList
+hexcode 2                                   // V.ModuleCount
+hexcode 2                                   // V.ModuleIndex: the last number given
 hexcode 0
 
 string Text.sysmem "System_Memory_Manager"

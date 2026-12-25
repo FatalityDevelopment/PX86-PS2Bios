@@ -35,7 +35,7 @@ The build compiles it and compresses it with `CD3_Compile -pack`, so the ROM hol
 4. The EE kernel sets up its side, waits for the IOP and takes over the settings.
 5. With both processors ready, the EE kernel loads `OpSystem.elf` from ROM and starts it with the ExecPS2 system call. It is the first ExecPS2 after power on, where an emulator can step in to start a program itself.
 
-ROM file names have at most 9 characters, so `OpSystem.elf` is stored as `OPSYSTEM`.
+ROM file names have at most 9 characters, so `OpSystem.elf` is stored as `OSDSYS`.
 
 | Folder | Contents |
 | --- | --- |
@@ -71,6 +71,7 @@ work as on a console. Programs cannot replace them with `SetSyscall`.
 | --- | --- | --- |
 | `$100` | `Unpack(blob, info, address)` | Unpacks what the compiler made with `-pack` |
 | `$101` | `UnpackExecPS2(path, argc, argv)` | `LoadExecPS2` for a packed program: loads it, unpacks it, starts it |
+| `$102` | `ExecRom(path, argc, argv)` | starts a program from ROM without restarting the IOP |
 
     setreg a0, :Blob                        // or 0 if the data follows the info
     setreg a1, :Info

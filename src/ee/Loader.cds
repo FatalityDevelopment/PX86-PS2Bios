@@ -35,12 +35,12 @@ OpSystemArgv:
     hexcode :Text.OpSystemPath
     hexcode :Text.PowerOn                   // only here: after a game OpSystem gets no arguments
 
-string Text.OpSystemPath "rom0:OPSYSTEM"
+string Text.OpSystemPath "rom0:OSDSYS"
 string Text.PowerOn "PowerOn"
-string Text.OpSystem "OPSYSTEM"
+string Text.OpSystem "OSDSYS"
 string Text.Loader "LOADER"
 string Text.Banner "PX86 EE kernel\n"
-string Text.Missing "OPSYSTEM is missing from the ROM\n"
+string Text.Missing "OSDSYS is missing from the ROM\n"
 
 
 //------------------------------------------------------------------------------
@@ -316,7 +316,7 @@ fnc StoreArgs(EE a0, EE a1)                             // argc, argv
 // LoadExecPS2(path, argc, argv): runs a program from ROM. Any other path starts the
 // loader (src/loader), which loads discs, with that path in front of the arguments.
 // "rom0:OSDSYS" is the console's own menu, which many programs go back to by this name:
-// that is OpSystem here. There is no file of that name, so nobody patches a wrong one.
+// that is OpSystem here. The loader restarts the IOP first, then starts it with ExecRom.
 //------------------------------------------------------------------------------
 fnc LoadExecPS2(EE a0, EE a1, EE a2) \s0,s1,s2          // path, argc, argv
 {
@@ -335,17 +335,34 @@ fnc LoadExecPS2(EE a0, EE a1, EE a2) \s0,s1,s2          // path, argc, argv
             return 0
         }
 
-        addiu a0, s0, 5
-        call LoadRomElf(a0)
+        call ExecRom(s0, s1, s2)
         if (v0 != zero)
         {
-            daddu a0, v0, zero
-            call ExecPS2(a0, 0, s1, s2)
             return 0
         }
     }
 
     call StartLoader(s0, s1, s2)
+}
+
+
+//------------------------------------------------------------------------------
+// Runs a program from ROM as it is there. Returns 0 if there is none of this name.
+//------------------------------------------------------------------------------
+fnc ExecRom(EE a0, EE a1, EE a2) \s0,s1                // path, argc, argv
+{
+    s0 = a1
+    s1 = a2
+    addiu a0, a0, 5
+    call LoadRomElf(a0)
+    if (v0 != zero)
+    {
+        daddu a0, v0, zero
+        call ExecPS2(a0, 0, s0, s1)
+        return 1
+    }
+
+    return 0
 }
 
 

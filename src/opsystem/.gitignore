@@ -1,0 +1,20 @@
+# Of what the build makes, only the release belongs here
+/build/*
+!/build/release/
+
+# Tests stay local
+test/
+tests/
+test_*
+test-*
+*.test.*
+*_test.*
+Test*.ps1
+
+# Leftovers of tools
+*.log
+*.out
+*.tmp
+.vs/
+.vscode/
+Thumbs.db

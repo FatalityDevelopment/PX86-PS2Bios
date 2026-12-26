@@ -1,6 +1,8 @@
 # PX86-PS2Bios
 
-An original PS2 boot ROM (ROM0) for PX86, written in CodeDesigner source (`.cds`).
+An original PS2 boot ROM (ROM0) for [PX86](https://github.com/FatalityDevelopment/PX86), written in CodeDesigner source (`.cds`). It comes with every PX86 download.
+
+**Official PX86 website, news and announcements: [px86.net](https://px86.net/)**
 
     powershell -File build.ps1                          # build\debug: the ROM and its parts
     powershell -File build.ps1 -Configuration Release   # build\release: the ROM, and a ZIP of it

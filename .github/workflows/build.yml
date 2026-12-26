@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: mbacker80/AsmBuilder
-          ref: 9c1556768d0fddddadfd9ae93bb6d175b37bebc4
+          ref: 2decd6c2fb81ee65d8185999bc9ffa6cb6162cc7
           path: AsmBuilder
           persist-credentials: false
       - name: Build the compiler

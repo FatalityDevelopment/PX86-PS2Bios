@@ -1,6 +1,7 @@
 # Of what the build makes, only the release belongs here
 /build/*
 !/build/release/
+/build/release/*.zip
 bin/
 obj/
 test/

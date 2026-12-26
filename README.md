@@ -3,10 +3,11 @@
 An original PS2 boot ROM (ROM0) for PX86, written in CodeDesigner source (`.cds`).
 
     powershell -File build.ps1                          # build\debug: the ROM and its parts
-    powershell -File build.ps1 -Configuration Release   # build\release: the ROM, nothing else
+    powershell -File build.ps1 -Configuration Release   # build\release: the ROM, and a ZIP of it
     powershell -File build.ps1 -Publish                 # a release build, copied to release\
 
-The ROM is `px86_ps2bios.bin` (4 MB). Of `build`, only `build\release` with the ROM is in the repository.
+The ROM is `px86_ps2bios.bin` (4 MB). Of `build`, only the ROM in `build\release` is in the repository. The ZIP is the
+download of a release: the ROM with a readme and the license.
 Debug and release hold the same ROM. In `build\debug`, the folders `ee`, `iop`, `modules`, `opsystem`, `loader` and `reset`
 have what was compiled from the folders of the same name in `src`, with label maps. `rom_contents.txt` lists each file in the ROM with its address,
 size and source.
